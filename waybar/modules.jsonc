@@ -165,6 +165,19 @@
         "on-click": "uwsm-app -- pavucontrol"
     },
 
+    // Phone battery through KDE Connect (bin/phone; phone paired and in the same network), hidden
+    // when the phone is not reachable. Click: send the clipboard, middle click: mirror the
+    // screen (USB), right click: ring the phone.
+    "custom/phone": {
+        // Keeps running and prints a new line whenever KDE Connect reports a change.
+        "exec": "~/.config/bin/phone waybar",
+        "return-type": "json",
+        "restart-interval": 10,
+        "on-click": "~/.config/bin/phone clip",
+        "on-click-middle": "uwsm-app -- ~/.config/bin/phone mirror",
+        "on-click-right": "~/.config/bin/phone ring"
+    },
+
     "battery": {
         "states": { "warning": 30, "critical": 15 },
         "format": "{icon} {capacity}%",

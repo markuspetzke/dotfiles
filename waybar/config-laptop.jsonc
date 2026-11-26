@@ -2,5 +2,5 @@
 // single keys in themes/<name>/waybar-modules.jsonc (included first: the first file wins).
 {
     "include": ["~/.config/theme-current/waybar-modules.jsonc", "~/.config/waybar/modules.jsonc"],
-    "modules-right": ["power-profiles-daemon", "idle_inhibitor", "pulseaudio", "backlight", "bluetooth", "network#wifi", "battery", "cpu", "memory", "custom/uptime", "clock", "tray"]
+    "modules-right": ["power-profiles-daemon", "idle_inhibitor", "pulseaudio", "backlight", "bluetooth", "network#wifi", "battery", "custom/phone", "cpu", "memory", "custom/uptime", "clock", "tray"]
 }

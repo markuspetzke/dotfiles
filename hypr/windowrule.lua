@@ -37,6 +37,16 @@ hl.window_rule({
 	float = true,
 })
 
+-- Phone mirror (scrcpy, bin/phone mirror): floats at the phone's own size instead of a
+-- tile with black bars beside the picture.
+hl.window_rule({
+	name = "phone-mirror",
+	match = { class = "scrcpy" },
+
+	float = true,
+	center = true,
+})
+
 hl.window_rule({
 	name = "tf2",
 	match = { class = "tf_linux64" },

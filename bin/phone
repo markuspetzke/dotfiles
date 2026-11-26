@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Talk to the phone.
+# Through KDE Connect (paired phone in the same network):
+#   phone status        battery level and charging state
+#   phone waybar        Waybar module: one JSON line per change (hidden while the phone is away)
+#   phone ring          ring the phone to find it (also when it is muted)
+#   phone url <link>    open a link on the phone
+#   phone clip [text]   send text (default: the PC clipboard) to the phone's clipboard
+# Through scrcpy (phone on the USB cable with USB debugging):
+#   phone mirror        show and control the phone in a window: phone screen off, PC keyboard
+#                       as hardware keyboard (layout set once on the phone), sound on the PC
+#   phone cam [front]   phone camera as webcam "PhoneCam" (back camera by default);
+#                       run it again to stop
+set -u
+kc=/modules/kdeconnect
+# Second v4l2loopback device next to the Sony webcam (video10), set in /etc/modprobe.d:
+#   options v4l2loopback devices=2 video_nr=10,11 card_label="SonyCam,PhoneCam" exclusive_caps=1,1
+cam_dev=/dev/video11
+
+fail() { # message on stderr and as a notification (Waybar clicks have no terminal)
+	echo "phone: $*" >&2
+	notify-send -a phone "Phone" "$*"
+	exit 1
+}
+
+phone_id() { # first paired device that is reachable right now
+	busctl --user call org.kde.kdeconnect $kc org.kde.kdeconnect.daemon devices bb true true 2>/dev/null |
+		awk '$2 > 0 { gsub(/"/, "", $3); print $3 }'
+}
+
+need_phone() {
+	id=$(phone_id)
+	[[ -n $id ]] || fail "Phone not reachable (KDE Connect)"
+}
+
+battery() { # battery <charge|isCharging>
+	busctl --user get-property org.kde.kdeconnect "$kc/devices/$id/battery" \
+		org.kde.kdeconnect.device.battery "$1" 2>/dev/null | cut -d' ' -f2
+}
+
+waybar_line() {
+	id=$(phone_id)
+	local level="" class=normal state=""
+	[[ -n $id ]] && level=$(battery charge)
+	if [[ ! $level =~ ^[0-9]+$ ]]; then
+		echo '{"text":"","class":["device-battery","off"],"tooltip":"Phone not reachable"}'
+		return
+	fi
+	((level <= 30)) && class=warning
+	((level <= 15)) && class=critical
+	[[ $(battery isCharging) == true ]] && class=charging state=", charging"
+	# Class "device-battery" plus the state: shared colors from waybar/base.css
+	printf '{"text":"󰄜 %s%%","class":["device-battery","%s"],"tooltip":"Phone: %s%%%s\\nClick: send clipboard, middle click: mirror screen (USB), right click: ring"}\n' \
+		"$level" "$class" "$level" "$state"
+}
+
+need_usb() {
+	command -v scrcpy >/dev/null || fail "scrcpy is not installed"
+	[[ $(adb get-state 2>/dev/null) == device ]] || fail "Phone not connected over USB (adb)"
+}
+
+case ${1:-status} in
+status)
+	need_phone
+	state=""
+	[[ $(battery isCharging) == true ]] && state=", charging"
+	echo "$(battery charge)%$state"
+	;;
+waybar)
+	waybar_line
+	# Redraw when KDE Connect reports a change: battery, the phone comes or goes, daemon restart.
+	stdbuf -oL gdbus monitor --session --dest org.kde.kdeconnect 2>/dev/null |
+		grep --line-buffered -E 'battery|reachableChanged|pairStateChanged|device(Added|Removed|VisibilityChanged|ListChanged)|owned by|have an owner' |
+		while read -r _; do waybar_line; done
+	;;
+ring) need_phone && kdeconnect-cli -d "$id" --ring >/dev/null ;;
+url)
+	[[ -n ${2:-} ]] || { echo "usage: phone url <link>" >&2; exit 2; }
+	need_phone
+	kdeconnect-cli -d "$id" --share "$2" >/dev/null
+	;;
+clip)
+	need_phone
+	if [[ -n ${2:-} ]]; then
+		kdeconnect-cli -d "$id" --share-text "$2" >/dev/null
+	else
+		kdeconnect-cli -d "$id" --send-clipboard >/dev/null
+	fi && notify-send -a phone "Phone" "Clipboard sent"
+	;;
+mirror)
+	need_usb
+	exec scrcpy --window-title=Phone --keyboard=uhid --stay-awake --turn-screen-off --power-off-on-close
+	;;
+cam)
+	if systemctl --user is-active --quiet phone-cam; then
+		systemctl --user stop phone-cam
+		notify-send -a phone "Phone" "Camera off"
+		exit 0
+	fi
+	facing=${2:-back}
+	[[ $facing == front || $facing == back ]] || { echo "usage: phone cam [front|back]" >&2; exit 2; }
+	need_usb
+	[[ -c $cam_dev ]] || fail "$cam_dev is missing (v4l2loopback device PhoneCam)"
+	# Own unit, so the next "phone cam" can stop it; logs: journalctl --user -u phone-cam
+	systemd-run --user --quiet --collect --unit=phone-cam \
+		scrcpy --video-source=camera --camera-facing="$facing" --camera-ar=16:9 --max-size=1920 \
+		--no-audio --no-window --v4l2-sink="$cam_dev"
+	sleep 3
+	systemctl --user is-active --quiet phone-cam || fail "Camera did not start (journalctl --user -u phone-cam)"
+	notify-send -a phone "Phone" "Camera ($facing) on as PhoneCam, run 'phone cam' again to stop"
+	;;
+*)
+	echo "usage: phone [status|waybar|ring|url <link>|clip [text]|mirror|cam [front|back]]" >&2
+	exit 2
+	;;
+esac
