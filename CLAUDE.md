@@ -38,6 +38,9 @@ otherwise they do not end up in the repo. Never versioned:
 - Generated files (`wallpaper.png`, `sounds/`, `cursor/`) come from `wallpaper.py`,
   `sounds.py`, `cursor.py` in the theme folder: regenerate them after color changes, do not edit by hand.
 - When adding theme files/extras, update the tables in `themes/README.md`; new scripts go into `bin/README.md`.
+- Waybar CSS: no lists of module ids. `base.css` and the themes style the right-hand modules
+  through `.modules-right .module`; device batteries (headset, phone) print the class
+  `device-battery`. Details: `themes/README.md` ("Waybar CSS").
 
 ## Working on it
 
@@ -50,8 +53,11 @@ otherwise they do not end up in the repo. Never versioned:
   `on-timeout` as a condition, but becomes an idle inhibitor (`systemd-inhibit`, see `media-watch`)
   or `condition_cmd` + `condition_retry`.
 - Start programs from binds/Waybar/dunst through `uwsm-app --`.
-- Run `dotfiles-check` before committing (it also runs as a hook). `Hyprland --verify-config`
+- Run `dotfiles-check` before committing (it also runs as a hook). It also loads the CSS and
+  palette of every theme, not only the active one. `Hyprland --verify-config`
   crashes with the Lua config; use `hyprctl configerrors` for Hyprland.
+- The repo is public: no MAC addresses, keys or personal names in scripts. Machine-local
+  settings and secrets live outside the whitelist, e.g. `~/.config/backup/` (`nas.env`, `*.pass`).
 - Screenshots for `docs/`: with the `private/` content (that is how the user uses the themes), but
   without media titles in the bar. The `private/` files themselves never go into the repo.
 - Commits only under the user's name, no Co-Authored-By line and no mention of Claude.

@@ -33,6 +33,7 @@ without them every theme falls back to its own drawings. What goes where:
 | `bin/` | own scripts (`theme`, `theme-setup`, `backup-check`, `dotfiles-check`, ...): [bin/README.md](bin/README.md) |
 | `systemd/user/` | Hyprland session services, backups, timers |
 | `bash/`, `git/` | shell and git defaults |
+| `browser/` | uBlock Origin filters ("My filters"), imported by hand: [browser/README.md](browser/README.md) |
 | `uwsm/env`, `pacman/makepkg.conf`, `gtk-3.0/gtk.css` | session variables, AUR builds on all threads, Thunar styling |
 
 `.gitignore` is a whitelist: everything else in `~/.config` stays out of the repo.
@@ -53,6 +54,7 @@ bin/theme-setup                    # scripts, bash, font, services, theme; repor
 
 ## Checks
 
-Before every commit `bin/dotfiles-check` checks Lua, shell, Python, JSON, systemd units and the
-running Hyprland config (git hook in `.githooks/`, enabled by `theme-setup`). That way no
-broken config reaches another machine. Run it by hand with `dotfiles-check`.
+Before every commit `bin/dotfiles-check` checks Lua, shell, Python, JSON, systemd units, the CSS
+and palette of every theme and the running Hyprland config (git hook in `.githooks/`, enabled
+by `theme-setup`). That way no broken config reaches another machine, and no broken theme
+waits for the next switch. Run it by hand with `dotfiles-check`.
