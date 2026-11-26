@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# nef-zu-avif [-q QUALITY] [-j JOBS] [-f] FOLDER|FILE...  – RAW (NEF/DNG/ARW/CR2) to AVIF through libraw (vips).
+# The AVIF lands next to the RAW, the RAW stays untouched. EXIF (without the rotation, libraw rotates
+# already) and the modification time are carried over. Existing AVIFs are skipped, except with -f.
+# smb://USER@HOST/SHARE/… (as Thunar passes it) is mapped to the mount /mnt/NAS/….
+set -u
+q=80 jobs=3 force=0
+while getopts q:j:fh o; do
+  case $o in
+    q) q=$OPTARG ;; j) jobs=$OPTARG ;; f) force=1 ;;
+    *) sed -n '2,5s/^# \?//p' "$0"; exit 0 ;;
+  esac
+done
+shift $((OPTIND - 1))
+(($#)) || set -- .
+
+E=$(command -v exiftool || ls /usr/bin/vendor_perl/exiftool 2>/dev/null) \
+  || { echo "exiftool is missing (sudo pacman -S perl-image-exiftool)" >&2; exit 1; }
+export E q force VIPS_WARNING=0
+
+convert_raw() {
+  f=$1 out=${1%.*}.avif
+  if [[ -e $out && $force == 0 ]]; then echo "skipped: $out"; return 0; fi
+  tmp=$(mktemp --suffix=.avif -p "$(dirname "$f")" .nef-zu-avif-XXXX)
+  # Some ".NEF" files are really JPEGs (exports) – vips picks the loader by extension, so check here.
+  # A JPEG is not rotated, so keep the Orientation tag there.
+  if [[ $(head -c2 "$f" | od -An -tx1) == " ff d8" ]]; then load=jpegload rot=(); else load=copy rot=(-Orientation=1 -n); fi
+  if vips $load "$f" "${tmp}[Q=$q,effort=4,keep=icc]" 2>/dev/null \
+     && "$E" -q -q -m -overwrite_original -tagsFromFile "$f" -all:all "${rot[@]}" "$tmp" \
+     && [[ -s $tmp ]]; then
+    touch -r "$f" "$tmp"; chmod --reference="$f" "$tmp"; mv -f "$tmp" "$out"
+    echo "ok: $out ($(du -h "$out" | cut -f1))"
+  else
+    rm -f "$tmp"; echo "ERROR: $f" >&2; return 1
+  fi
+}
+export -f convert_raw
+
+for a in "$@"; do
+  if [[ $a == smb://*/*/* ]]; then
+    rest=${a#smb://*/*/}
+    a=/mnt/NAS/$(python3 -c 'import sys,urllib.parse;print(urllib.parse.unquote(sys.argv[1]))' "$rest")
+  fi
+  if [[ -d $a ]]; then find "$a" -maxdepth 1 -type f -iregex '.*\.\(nef\|dng\|arw\|cr2\)' -print0
+  elif [[ -f $a ]]; then printf '%s\0' "$a"
+  else echo "not found: $a" >&2; fi
+done | sort -z | xargs -0 -r -n1 -P "$jobs" bash -c 'convert_raw "$1"' _

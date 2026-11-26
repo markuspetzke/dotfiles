@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Watcher for obs-spiel: moves all audio streams from the game's process tree to obs_spiel.
+
+    obs-spiel-audio <pid>     # runs as long as <pid> lives
+
+Needed because some games (e.g. TF2 through SDL) ask for the default output and connect
+to it explicitly - PULSE_SINK is ignored then and the sound ends up on "Desktop".
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+SINK = "obs_spiel"
+root = int(sys.argv[1])
+
+
+def in_game(pid):
+    """Is pid the game process itself or a descendant of it?"""
+    for _ in range(64):
+        if pid == root:
+            return True
+        if pid <= 1:
+            return False
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                pid = int(f.read().rsplit(")", 1)[1].split()[1])  # field 4: ppid
+        except (OSError, ValueError, IndexError):
+            return False
+    return False
+
+
+moved = set()
+while os.path.exists(f"/proc/{root}"):
+    try:
+        out = subprocess.run(["pactl", "-f", "json", "list", "sink-inputs"],
+                             capture_output=True, text=True, timeout=5).stdout
+        for si in json.loads(out or "[]"):
+            props = si.get("properties", {})
+            pid = props.get("application.process.id")
+            if si["index"] in moved or not (pid and pid.isdigit()):
+                continue
+            if in_game(int(pid)):
+                subprocess.run(["pactl", "move-sink-input", str(si["index"]), SINK],
+                               capture_output=True, timeout=5)
+                moved.add(si["index"])
+    except Exception:
+        pass
+    time.sleep(2)

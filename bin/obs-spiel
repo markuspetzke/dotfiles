@@ -1,0 +1,14 @@
+#!/bin/sh
+# Steam launch option: obs-spiel %command%
+# Game sound to the OBS output "Spiel" (sink obs_spiel) + picture to OBS through obs-vkcapture.
+# Force SDL/OpenAL onto Pulse so PULSE_SINK takes effect.
+export PULSE_SINK=obs_spiel
+export SDL_AUDIODRIVER=pulseaudio SDL_AUDIO_DRIVER=pulseaudio ALSOFT_DRIVERS=pulse
+# Some games (e.g. TF2) still connect to the default output explicitly.
+# The watcher moves all streams of this process tree to "Spiel" (it runs as long as the game runs;
+# through exec, $$ stays the PID of the game or its launcher).
+command -v obs-spiel-audio >/dev/null && obs-spiel-audio $$ </dev/null >/dev/null 2>&1 &
+if command -v obs-gamecapture >/dev/null; then
+    exec obs-gamecapture "$@"
+fi
+exec "$@"

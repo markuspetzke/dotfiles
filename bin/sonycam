@@ -1,0 +1,52 @@
+#!/bin/bash
+# Sony α7 III as a webcam: live view through gphoto2 -> ffmpeg -> v4l2loopback (/dev/video10 "SonyCam").
+# Camera: USB connection set to "PC Remote". Quit with Ctrl+C.
+# The module loads at boot (/etc/modules-load.d/v4l2loopback.conf), so no sudo is needed.
+set -u
+DEVICE=/dev/video10
+
+if [ ! -e "$DEVICE" ]; then
+    echo "❌ $DEVICE is missing. v4l2loopback is not loaded (once: sudo modprobe v4l2loopback)." >&2
+    exit 1
+fi
+if ! gphoto2 --auto-detect | grep -q usb:; then
+    echo "❌ No camera found. Set the USB connection to 'PC Remote' and turn the camera on." >&2
+    exit 1
+fi
+# Stuck gphoto2 processes do not release the camera.
+# SIGINT instead of a hard kill: gphoto2 then closes the USB session cleanly,
+# otherwise the camera stays on "Connecting" and delivers no live view any more.
+pkill -INT -x gphoto2 2>/dev/null && sleep 2
+
+cleanup() {
+    trap - EXIT INT TERM
+    pkill -INT -x gphoto2 2>/dev/null
+    sleep 1
+    pkill -P $$ 2>/dev/null
+    echo; echo "SonyCam stopped."
+    exit 0
+}
+trap cleanup EXIT INT TERM
+
+# OBS drops the facecam if /dev/video10 was still empty when OBS started
+# (exclusive_caps). So reload the OBS source after every (re)start of the picture.
+# If OBS is not running, nothing happens.
+obs_refresh() {
+    sleep 4
+    command -v obs-ws >/dev/null || return
+    obs-ws SetInputSettings '{"inputName":"Facecam (Sony)","inputSettings":{"device_id":""}}' >/dev/null 2>&1 || return
+    sleep 1
+    obs-ws SetInputSettings '{"inputName":"Facecam (Sony)","inputSettings":{"device_id":"/dev/video10"}}' >/dev/null 2>&1
+}
+
+echo "📷 SonyCam runs on $DEVICE ($(gphoto2 --get-config cameramodel 2>/dev/null | sed -n 's/^Current: //p')). Ctrl+C to quit."
+# If the stream breaks (camera power saving, cable), reconnect automatically
+while true; do
+    obs_refresh &
+    gphoto2 --stdout --capture-movie 2>/dev/null \
+      | ffmpeg -hide_banner -loglevel error -fflags nobuffer -flags low_delay \
+               -i - -vf "scale=1280:-2,crop=1280:720,format=yuv420p" -f v4l2 "$DEVICE"
+    echo "⚠️  Stream interrupted, trying again in 3 s ..." >&2
+    sleep 3
+    gphoto2 --auto-detect | grep -q usb: || { echo "❌ Camera disconnected." >&2; exit 1; }
+done

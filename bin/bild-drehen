@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# bild-drehen left|right FILE...  – rotate images, for the Thunar actions (which pass links|rechts).
+# JPG lossless (jpegtran), AVIF/PNG re-encoded, RAW (DNG/NEF/ARW/CR2) through the Orientation tag.
+# Metadata and modification time stay, the Thunar thumbnail is renewed.
+set -u
+dir=$1; shift
+[[ $dir == rechts || $dir == right ]] && deg=90 || deg=270
+E=$(command -v exiftool)
+for f in "$@"; do
+  [[ -f $f ]] || continue
+  ext=${f##*.}; ext=${ext,,}; tmp=$(mktemp --suffix=".$ext" -p "$(dirname "$f")" .drehen-XXXX)
+  case $ext in
+    jpg|jpeg)
+      jpegtran -copy all -perfect -rotate $deg -outfile "$tmp" "$f" 2>/dev/null || jpegtran -copy all -trim -rotate $deg -outfile "$tmp" "$f"
+      $E -q -overwrite_original -Orientation=1 -n "$tmp" ;;
+    avif)
+      png=$(mktemp --suffix=.png); magick "${f}[0]" -auto-orient -rotate $deg "$png" && avifenc -q 85 -s 6 -j 8 "$png" "$tmp" >/dev/null \
+        && $E -q -overwrite_original -tagsFromFile "$f" -all:all -Orientation=1 -n "$tmp"; rm -f "$png" ;;
+    png|webp)
+      magick "$f" -auto-orient -rotate $deg "$tmp" ;;
+    dng|nef|arw|cr2)
+      rm -f "$tmp"; o=$($E -n -s3 -Orientation "$f"); o=${o:-1}
+      # Orientation values clockwise: 1 -> 6 -> 3 -> 8 -> 1
+      declare -A R=([1]=6 [6]=3 [3]=8 [8]=1) L=([1]=8 [8]=3 [3]=6 [6]=1)
+      [[ $deg == 90 ]] && n=${R[$o]:-6} || n=${L[$o]:-8}
+      $E -q -overwrite_original -P -Orientation=$n -n "$f"; tmp="" ;;
+    *) rm -f "$tmp"; notify-send "Rotate image" "Format .$ext is not supported"; continue ;;
+  esac
+  if [[ -n $tmp ]]; then
+    if [[ -s $tmp ]]; then touch -r "$f" "$tmp"; chmod --reference="$f" "$tmp"; mv -f "$tmp" "$f"
+    else rm -f "$tmp"; notify-send "Rotate image" "Failed for $(basename "$f")"; continue; fi
+  fi
+  # Drop the old thumbnails so Thunar draws the image again
+  uri=$(python3 -c 'import sys,urllib.parse;print("file://"+urllib.parse.quote(sys.argv[1]))' "$(realpath "$f")")
+  h=$(printf '%s' "$uri" | md5sum | cut -d' ' -f1)
+  rm -f ~/.cache/thumbnails/{normal,large,x-large,xx-large}/$h.png
+done
