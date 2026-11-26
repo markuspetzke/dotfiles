@@ -3,8 +3,12 @@
 #   dotfiles-check            # all files in the repo
 #   dotfiles-check --staged   # only the files staged for the commit (git hook .githooks/pre-commit)
 # Checks: Lua (luacheck, otherwise luac -p), shell (bash -n/sh -n, plus shellcheck if installed),
-# Python (syntax), JSON and Waybar JSONC, systemd user units (systemd-analyze verify) and the
-# running Hyprland config (hyprctl configerrors; Hyprland reloads changed files right away).
+# Python (syntax), JSON and Waybar JSONC, systemd user units (systemd-analyze verify), the
+# themes (the Waybar and Thunar CSS of every theme loads in GTK and uses only colors the theme
+# defines; every palette.lua has the colors Hyprland needs) and the running Hyprland config
+# (hyprctl configerrors; Hyprland reloads changed files right away).
+# Only the active theme is ever loaded, so without the theme checks a mistake in another
+# theme would show up when someone switches to it.
 # Exit 1 on errors, which aborts the commit. In an emergency: git commit --no-verify
 set -uo pipefail
 cd "$(git -C "${XDG_CONFIG_HOME:-$HOME/.config}" rev-parse --show-toplevel)" || exit 2
@@ -21,11 +25,16 @@ fail() { # fail <file> <message...>
 	errors=$((errors + 1))
 }
 
-lua=() shells=() pys=() jsons=() units=()
+lua=() shells=() pys=() jsons=() units=() css=()
+palettes=false
 for f in "${files[@]}"; do
 	[[ -f $f && ! -L $f ]] || continue
 	case $f in
-	*.lua) lua+=("$f") ;;
+	*.lua)
+		lua+=("$f")
+		[[ $f == themes/*/palette.lua || $f == hypr/theme.lua ]] && palettes=true
+		;;
+	waybar/*.css | themes/*/waybar*.css | themes/*/thunar.css | gtk-3.0/gtk.css) css+=("$f") ;;
 	*.py) pys+=("$f") ;;
 	*.json | *.jsonc) jsons+=("$f") ;;
 	systemd/user/*.service | systemd/user/*.timer | systemd/user/*.target | systemd/user/*.socket) units+=("$f") ;;
@@ -53,7 +62,7 @@ fi
 # Shell: syntax, plus common mistakes (warning and up) if shellcheck is installed
 for f in "${shells[@]}"; do
 	sh=bash
-	head -n1 "$f" | grep -q -E '/sh$|env sh' && sh=sh
+	head -n1 "$f" | grep -q -E '/sh$|env sh' && sh="sh"
 	out=$($sh -n "$f" 2>&1) || { fail "$f" "$out"; continue; }
 	if command -v shellcheck >/dev/null; then
 		out=$(shellcheck -S warning -x "$f" 2>&1) || fail "$f" "$out"
@@ -88,8 +97,111 @@ for f in "${jsons[@]}"; do
 	) || fail "$f" "$(tail -n 1 <<<"$out")"
 done
 
-# systemd user units. Missing programs outside the repo (e.g. backup scripts in
-# ~/.local/bin that only exist on the desktop) are not an error.
+# Theme CSS, for all themes as soon as one CSS file is involved (base.css applies to all).
+# GTK itself parses it (libgtk-3 through ctypes, the library Waybar uses; no extra package),
+# so this fails exactly where Waybar would refuse to start. Colors are resolved only when
+# drawing, hence the separate check that every color used is defined.
+if ((${#css[@]})); then
+	out=$(python3 -I - 2>&1 <<-'EOF'
+		import ctypes, ctypes.util, glob, os, re, sys
+
+		class GError(ctypes.Structure):
+		    _fields_ = [("domain", ctypes.c_uint32), ("code", ctypes.c_int), ("message", ctypes.c_char_p)]
+
+		try:
+		    gtk = ctypes.CDLL(ctypes.util.find_library("gtk-3") or "libgtk-3.so.0")
+		    glib = ctypes.CDLL(ctypes.util.find_library("glib-2.0") or "libglib-2.0.so.0")
+		    gtk.gtk_css_provider_new.restype = ctypes.c_void_p
+		    gtk.gtk_css_provider_load_from_data.argtypes = [
+		        ctypes.c_void_p, ctypes.c_char_p, ctypes.c_ssize_t, ctypes.POINTER(ctypes.POINTER(GError))]
+		    glib.g_error_free.argtypes = [ctypes.POINTER(GError)]
+		except OSError:
+		    gtk = None  # no GTK 3 on this machine: only the color check runs
+
+		def gtk_error(paths):
+		    # First error GTK reports when loading the files in this order (None: loads fine)
+		    data = "".join('@import url("%s");\n' % os.path.abspath(p) for p in paths).encode()
+		    err = ctypes.POINTER(GError)()
+		    gtk.gtk_css_provider_load_from_data(gtk.gtk_css_provider_new(), data, len(data), ctypes.byref(err))
+		    if not err:
+		        return None
+		    msg = err.contents.message.decode(errors="replace")
+		    glib.g_error_free(err)
+		    return re.sub(r"^(.*?:\d+:\d+)", r"\1: ", msg)
+
+		AT_RULES = {"import", "define-color", "keyframes", "media", "charset", "font-face", "binding-set"}
+
+		def colors(path):
+		    # Names defined with @define-color and names used as @name (theme_* come from GTK)
+		    text = re.sub(r"/\*.*?\*/", "", open(path, encoding="utf-8").read(), flags=re.S)
+		    used = {n for n in re.findall(r"@([A-Za-z_][\w-]*)", text) if n not in AT_RULES and not n.startswith("theme_")}
+		    return set(re.findall(r"@define-color\s+([\w-]+)", text)), used
+
+		problems = []
+		for d in sorted(glob.glob("themes/*/")):
+		    if not os.path.isfile(d + "palette.lua"):
+		        continue
+		    # The order of waybar/style.css: theme colors, shared layout, theme overrides
+		    waybar = [d + "waybar-colors.css", "waybar/base.css", d + "waybar.css"]
+		    missing = [p for p in waybar if not os.path.isfile(p)]
+		    if missing:
+		        problems.append("%s is missing (waybar/style.css includes it)" % ", ".join(missing))
+		        continue
+		    defined, used = set(), set()
+		    for p in waybar:
+		        dd, uu = colors(p)
+		        defined |= dd
+		        used |= uu
+		    for c in sorted(used - defined):
+		        problems.append("%swaybar-colors.css does not define @%s (used by waybar/base.css or %swaybar.css)" % (d, c, d))
+		    for label, paths in (("Waybar", waybar), ("Thunar", [d + "thunar.css"])):
+		        if gtk and all(os.path.isfile(p) for p in paths):
+		            err = gtk_error(paths)
+		            if err:
+		                problems.append("%s%s CSS does not load: %s" % (d, label, err))
+		print("\n".join(problems))
+		sys.exit(1 if problems else 0)
+	EOF
+	) || fail "Theme CSS" "$out"
+fi
+
+# Theme palettes: hypr/theme.lua reads these colors without a fallback, so a missing one
+# breaks the Hyprland config as soon as that theme becomes active.
+if $palettes && luabin=$(command -v lua || command -v lua5.4 || command -v luajit); then
+	for f in themes/*/palette.lua; do
+		out=$("$luabin" - "$f" 2>&1 <<-'EOF'
+			local ok, t = pcall(dofile, arg[1])
+			if not ok or type(t) ~= "table" then
+				io.write("does not return the theme table: ", tostring(t), "\n")
+				os.exit(1)
+			end
+			local function hex(v)
+				return type(v) == "string" and v:match("^#%x%x%x%x%x%x$") ~= nil
+			end
+			local bad = {}
+			local c = type(t.colors) == "table" and t.colors or {}
+			for _, k in ipairs({ "accent", "surface", "surface2", "bg" }) do
+				if not hex(c[k]) then
+					bad[#bad + 1] = "colors." .. k
+				end
+			end
+			local gradient = type(t.hypr) == "table" and t.hypr.border_gradient or {}
+			for i, v in ipairs(gradient) do
+				if not hex(v) then
+					bad[#bad + 1] = "hypr.border_gradient[" .. i .. "]"
+				end
+			end
+			if #bad > 0 then
+				io.write('must be "#rrggbb" (hypr/theme.lua needs them): ', table.concat(bad, ", "), "\n")
+				os.exit(1)
+			end
+		EOF
+		) || fail "$f" "$out"
+	done
+fi
+
+# systemd user units. Missing programs outside the repo (e.g. headsetcontrol, or own
+# scripts in ~/.local/bin that only exist on the desktop) are not an error.
 if ((${#units[@]})); then
 	out=$(systemd-analyze --user verify "${units[@]}" 2>&1 | grep -v -E 'is not executable: No such file or directory|^$')
 	[[ -z $out ]] || fail "systemd-Units" "$out"
@@ -101,9 +213,9 @@ if ((${#lua[@]})) && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
 	[[ -z $out ]] || fail "Hyprland (hyprctl configerrors)" "$out"
 fi
 
-total=$((${#lua[@]} + ${#shells[@]} + ${#pys[@]} + ${#jsons[@]} + ${#units[@]}))
+total=$((${#lua[@]} + ${#shells[@]} + ${#pys[@]} + ${#jsons[@]} + ${#units[@]} + ${#css[@]}))
 if ((errors)); then
 	echo "dotfiles-check: $errors problem(s) in $total checked file(s)."
 	exit 1
 fi
-echo "dotfiles-check: $total file(s) ok (Lua ${#lua[@]}, shell ${#shells[@]}, Python ${#pys[@]}, JSON ${#jsons[@]}, units ${#units[@]})."
+echo "dotfiles-check: $total file(s) ok (Lua ${#lua[@]}, shell ${#shells[@]}, Python ${#pys[@]}, JSON ${#jsons[@]}, units ${#units[@]}, theme CSS ${#css[@]})."
