@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests the idle chain with short timeouts, without waiting 10 minutes:
 #   (laptop: 5 s dim ->) 10 s screensaver -> 20 s lock -> 30 s monitors off.
-#   No suspend. Uses the profile's config (hypridle.conf or hypridle-laptop.conf).
+#   No suspend. Uses the profile's config (hypridle.conf or hypridle-laptop.conf) and the
+#   shared part both include (hypridle-common.conf).
 #   idle-test [seconds]   # test duration, default 60; Ctrl+C aborts
 # Stops hypridle.service for this and always starts it again afterwards.
 set -uo pipefail
@@ -9,13 +10,15 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 dur=${1:-60}
 conf="$cfg/hypr/hypridle.conf"
 [[ $("$cfg/hypr/scripts/hypr-profile.sh") == laptop ]] && conf="$cfg/hypr/hypridle-laptop.conf"
+common="$cfg/hypr/hypridle-common.conf"
 tmp=$(mktemp --suffix=.conf)
+tmp_common=$(mktemp --suffix=.conf)
 pid=""
 
 restore() {
 	trap - EXIT INT TERM HUP
 	[[ -n $pid ]] && kill "$pid" 2>/dev/null
-	rm -f "$tmp"
+	rm -f "$tmp" "$tmp_common"
 	systemctl --user start hypridle.service
 	echo
 	echo "Test finished, hypridle runs with the normal timeouts again."
@@ -28,13 +31,21 @@ if playerctl -a status 2>/dev/null | grep -q Playing; then
 	exit 1
 fi
 
-sed -e 's/timeout = 300$/timeout = 5/' \
-	-e 's/timeout = 540$/timeout = 10/' \
-	-e 's/screensaver start 60 90$/screensaver start 10 20/' \
-	-e 's/timeout = 600$/timeout = 20/' \
-	-e 's/timeout = 630$/timeout = 30/' \
-	-e '/timeout = \(900\|3600\)$/,/}/ s/on-timeout = .*/on-timeout = true  # no suspend in the test/' \
-	"$conf" >"$tmp"
+# Short timeouts in both files; the profile config then includes the shortened shared part.
+short=(
+	-e 's/timeout = 300$/timeout = 5/'
+	-e 's/timeout = 540$/timeout = 10/'
+	-e 's/screensaver start 60 90$/screensaver start 10 20/'
+	-e 's/timeout = 600$/timeout = 20/'
+	-e 's/timeout = 630$/timeout = 30/'
+	-e '/timeout = \(900\|3600\)$/,/}/ s/on-timeout = .*/on-timeout = true  # no suspend in the test/'
+)
+sed "${short[@]}" "$common" >"$tmp_common"
+sed "${short[@]}" -e "s|^source = .*hypridle-common\.conf\$|source = $tmp_common|" "$conf" >"$tmp"
+if ! grep -q "^source = $tmp_common\$" "$tmp"; then
+	echo "idle-test: $(basename "$conf") does not include hypridle-common.conf, cannot shorten the timeouts" >&2
+	exit 1
+fi
 
 systemctl --user stop hypridle.service
 hypridle -c "$tmp" >/dev/null 2>&1 &

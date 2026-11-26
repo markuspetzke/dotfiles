@@ -69,6 +69,9 @@ Opening the lid turns `eDP-1` back on. If hibernation is set up, the file can us
 | 15 min | - | on battery: sleep |
 | 60 min | suspend | sleep, also on AC power |
 
+Both files include `hypridle-common.conf` (`source = ...`): the lock commands and the
+stages from 9 to 10.5 minutes are the same on both machines and live there once.
+
 Locking happens before the monitors turn off, so hyprlock gets a real screenshot as its
 background. Sleep on the laptop means `suspend-then-hibernate` if hibernation is set up,
 otherwise suspend (`scripts/idle-sleep.sh`).
@@ -183,6 +186,7 @@ Helpers in `scripts/`, started by services, key bindings or hypridle:
 
 ## Checks
 
-`dotfiles-check` checks the whole repo and also runs before every commit. For Hyprland
+`dotfiles-check` checks the whole repo and also runs before every commit. It also loads
+the CSS and the palette of every theme, since only the active one is ever in use. For Hyprland
 alone: `hyprctl reload` reloads the configuration, `hyprctl configerrors` shows errors.
 `Hyprland --verify-config` crashes with the Lua config (0.57) and is not usable for this.
