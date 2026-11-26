@@ -5,10 +5,16 @@
 #   menu            # show/hide
 #   menu --preload  # only start in the background (at login, theme --session)
 #   menu --stop     # stop the background process (on a theme switch)
+# If the theme's start menu cannot start (e.g. python-gobject is missing), hyprlauncher
+# opens instead, so the Super key never does nothing.
 menu="${XDG_CONFIG_HOME:-$HOME/.config}/theme-current/startmenu.py"
-pidfile="${XDG_RUNTIME_DIR:-/tmp}/theme-startmenu.pid"
+run="${XDG_RUNTIME_DIR:-/tmp}"
+pidfile="$run/theme-startmenu.pid"
 
 running() { [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
+
+# Start the start menu detached from the caller; "--run" below watches whether it comes up.
+start() { setsid "$0" --run "$@" >/dev/null 2>&1 & }
 
 case "${1:-}" in
 --stop)
@@ -19,7 +25,23 @@ case "${1:-}" in
 --preload)
 	[ -f "$menu" ] || exit 0
 	running && exit 0
-	setsid python3 -I "$menu" --daemon >/dev/null 2>&1 &  # writes its own PID
+	start
+	exit 0
+	;;
+--run)
+	# Internal (see start): the start menu in the foreground; it writes its own PID.
+	shift
+	began=$(date +%s)
+	python3 -I "$menu" --daemon "$@"
+	# Exit 1 within seconds = Python could not start it at all (e.g. a missing module).
+	# Later crashes and a stop through "menu --stop" (signal) do not end up here.
+	[ $? -eq 1 ] && [ $(($(date +%s) - began)) -lt 5 ] || exit 0
+	# Say why, once per session
+	mark="$run/theme-startmenu.failed"
+	[ -f "$mark" ] ||
+		notify-send -a menu "Start menu" "The theme's start menu could not start (is python-gobject installed?). Using hyprlauncher instead."
+	: >"$mark"
+	[ "${1:-}" = --show ] && exec hyprlauncher -t
 	exit 0
 	;;
 esac
@@ -28,7 +50,7 @@ if [ -f "$menu" ]; then
 	if running; then
 		kill -USR1 "$(cat "$pidfile")"
 	else
-		setsid python3 -I "$menu" --daemon --show >/dev/null 2>&1 &  # writes its own PID
+		start --show
 	fi
 	exit 0
 fi
