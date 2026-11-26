@@ -1,0 +1,22 @@
+[Unit]
+Description=Gaming only after the gym: quit game launchers while locked
+PartOf=hypr-session.target
+After=hypr-session.target
+
+[Service]
+# Desktop only; nothing to guard on the laptop.
+ExecCondition=/usr/bin/sh -c '[ "$(%h/.config/hypr/scripts/hypr-profile.sh)" = desktop ]'
+ExecStart=%h/.local/bin/gaming-gate watch
+Restart=always
+RestartSec=5
+TimeoutStopSec=5
+MemoryMax=64M
+TasksMax=32
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true

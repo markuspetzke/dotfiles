@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Gaming only after the gym (desktop profile only).
+#   gaming-gate status   unlocked or locked, and why
+#   gaming-gate check    exit status 0 = unlocked, 1 = locked (for scripts)
+#   gaming-gate watch    run as a service: while locked, quit game launchers and games
+#                        (notification), and announce the unlock once
+# The phone (Tasker) drops an empty file gym-YYYY-MM-DD into the synced folder after a gym visit;
+# Syncthing brings it here. A day ends at 04:00, so a late session still counts for the day before.
+# The folder comes from GAMING_GATE_DIR (default: a hidden folder in the synced Obsidian vault).
+# Rest days without gym are free: GAMING_GATE_FREE_DAYS, ISO weekdays (1 = Monday ... 7 = Sunday),
+# default "3 6 7" = Wednesday, Saturday, Sunday.
+set -u
+
+dir=${GAMING_GATE_DIR:-$HOME/Documents/Obsidian/My Vault/.gym}
+free_days=${GAMING_GATE_FREE_DAYS:-"3 6 7"}
+# Exact process names of launchers and games to quit while locked (pgrep -x).
+names=(steam steamwebhelper prismlauncher gamescope wineserver wine wine64 wine-preloader)
+# Everything else, matched on the command line (pgrep -f): Steam launches, Minecraft, Proton and
+# Wine games started outside Steam (protontricks, pressure-vessel) and any Windows program under
+# Wine (its command line starts with a drive letter such as C:\ or Z:\).
+# The bracket trick keeps this script's own command line from matching.
+patterns=('[S]teamLaunch' '[n]et\.minecraft' '[p]ressure-vessel' '[p]rotontricks' '[A-Z]:\\')
+
+today() { date -d '-4 hours' +%F; }
+
+rest_day() { # free day without gym (same 04:00 day boundary as today)
+	local d
+	d=$(date -d '-4 hours' +%u)
+	[[ " $free_days " == *" $d "* ]]
+}
+
+unlocked() { rest_day || [[ -e $dir/gym-$(today) ]]; }
+
+running() { # PIDs of everything that should not run while locked
+	{
+		pgrep -x "$(IFS='|'; echo "${names[*]}")" 2>/dev/null
+		local p
+		for p in "${patterns[@]}"; do pgrep -f "$p" 2>/dev/null; done
+	} | sort -un
+}
+
+notify() { notify-send -a gaming-gate -u normal "$1" "$2" 2>/dev/null || true; }
+
+quit_games() {
+	local pids
+	pids=$(running)
+	[[ -n $pids ]] || return 1
+	# shellcheck disable=SC2086
+	kill -TERM $pids 2>/dev/null || true
+	sleep 3
+	pids=$(running)
+	# shellcheck disable=SC2086
+	[[ -z $pids ]] || kill -KILL $pids 2>/dev/null || true
+	return 0
+}
+
+case ${1:-status} in
+status)
+	if rest_day; then
+		echo "unlocked: rest day ($(date -d '-4 hours' +%A))"
+	elif unlocked; then
+		echo "unlocked (gym visit on $(today))"
+	else
+		echo "locked: no gym visit on $(today)"
+	fi
+	;;
+check)
+	unlocked
+	;;
+watch)
+	# Desktop only: on the laptop there is nothing to guard.
+	[[ $("$HOME/.config/hypr/scripts/hypr-profile.sh") == desktop ]] || exec sleep infinity
+	was=
+	while true; do
+		if unlocked; then
+			[[ $was == open ]] || { [[ -z $was ]] || notify "Gaming unlocked" "Gym done - have fun."; }
+			was=open
+		else
+			was=locked
+			if quit_games; then
+				notify "Gaming is locked" "Go to the gym first. It unlocks when your phone reports the visit."
+			fi
+		fi
+		sleep 5
+	done
+	;;
+*)
+	echo "usage: gaming-gate status|check|watch" >&2
+	exit 2
+	;;
+esac
