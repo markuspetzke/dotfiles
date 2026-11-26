@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Weekly backup of the router configuration (OpenWrt "sysupgrade -b" archive) to storageD,
+# via router-backup.timer before backup-storaged; backup-nas then takes storageD/Documents on
+# to the NAS and to Hetzner. Not into ~/Documents: Syncthing mirrors that folder to the phone,
+# and the archive holds the Wi-Fi passwords and the Tailscale node key.
+#   router-backup     fetch a new archive, keep the newest $ROUTER_BACKUP_KEEP (default 8)
+# The key ~/.ssh/router-backup has no passphrase, but on the router it may only produce the
+# archive (/etc/dropbear/authorized_keys there):
+#   command="sysupgrade -b -",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 ...
+# A success is written as Unix time to ~/.local/state/backup/router.ok (read by backup-check).
+set -euo pipefail
+host=${ROUTER_HOST:-192.168.1.1}
+key=${ROUTER_BACKUP_KEY:-$HOME/.ssh/router-backup}
+dir=${ROUTER_BACKUP_DIR:-/mnt/storageD/Documents/Backups/Router}
+keep=${ROUTER_BACKUP_KEEP:-8}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/backup
+
+fail() {
+	echo "router-backup: $*" >&2
+	notify-send -u critical -a Backup "Router backup" "$*" 2>/dev/null || true
+	exit 1
+}
+
+[[ -r $key ]] || fail "key $key is missing"
+[[ $dir != /mnt/storageD/* ]] || mountpoint -q /mnt/storageD || fail "/mnt/storageD is not mounted"
+mkdir -p "$dir" "$state"
+chmod 700 "$dir"
+tmp=$(mktemp "$dir/.router-XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+# The forced command on the router ignores what is asked for and always sends the archive.
+ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 "root@$host" >"$tmp" ||
+	fail "router $host not reachable"
+tar -tzf "$tmp" etc/config/network >/dev/null 2>&1 || fail "archive from $host is incomplete"
+out=$dir/router-$(date +%F).tar.gz
+mv -f "$tmp" "$out"
+trap - EXIT
+# Keep the newest $keep archives
+ls -1t "$dir"/router-*.tar.gz | tail -n +$((keep + 1)) | xargs -r rm -f --
+date +%s >"$state/router.ok"
+echo "router-backup: $out ($(du -h "$out" | cut -f1))"

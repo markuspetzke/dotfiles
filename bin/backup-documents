@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Backup chain (weekly): ~/Documents + ~/Pictures -> storageD -> NAS -> (NAS: mirror disk, Hetzner)
+#
+#   backup-documents storaged [--dry-run]   # weekly, Sun 11:00 (backup-storaged.timer)
+#   backup-documents nas      [--dry-run]   # right after it (OnSuccess of backup-storaged.service)
+#
+# Successes are recorded in ~/.local/state/backup/<mode>.ok; backup-check (daily) catches up
+# on overdue runs, e.g. when the PC was off or a shutdown cut a run short.
+# Never --delete: storageD and the NAS hold archive data that no longer exists in the source.
+# Overwritten files go to .versionen/<date>/ instead of being lost (the folder keeps its name,
+# the existing backups use it).
+# To the NAS preferably through the rsync daemon (fast, unencrypted, LAN only),
+# otherwise through the SMB share /mnt/NAS.
+#
+# Local settings, not in git (~/.config/backup/):
+#   nas.env          NAS_MAC=aa:bb:cc:dd:ee:ff for Wake-on-LAN; NAS_IP=... and
+#                    NAS_USER=... (rsync daemon user) if they differ
+#   rsync-nas.pass   password of the rsync daemon on the NAS
+set -euo pipefail
+
+MODE=${1:-}
+DRY=()
+[[ ${2:-} == --dry-run ]] && DRY=(--dry-run --itemize-changes)
+STAMP=$(date +%F_%H%M)
+
+NAS_IP=192.168.1.100
+NAS_MAC=""
+NAS_USER=backup
+# shellcheck source=/dev/null
+[[ -r $HOME/.config/backup/nas.env ]] && . "$HOME/.config/backup/nas.env"
+NAS_RSYNC=rsync://$NAS_USER@$NAS_IP/storage
+NAS_PASS=$HOME/.config/backup/rsync-nas.pass
+
+notify() { # notify <urgency> <text>
+	command -v notify-send >/dev/null && notify-send -u "$1" -a Backup "Backup ($MODE)" "$2" || true
+}
+fail() { echo "ERROR: $*" >&2; notify critical "$*"; exit 1; }
+# An expected situation (NAS off at night): end without an alarm, systemd or backup-check try again later
+later() { echo "$*" >&2; exit 1; }
+
+# Magic packet to the NAS (like backup-hetzner; PC and NAS are in the same LAN)
+wake_nas() {
+	[[ -n $NAS_MAC ]] || fail "NAS_MAC is not set (~/.config/backup/nas.env), cannot wake the NAS"
+	python3 - "$NAS_MAC" "${NAS_IP%.*}.255" <<-'EOF'
+		import socket, sys
+		mac = bytes.fromhex(sys.argv[1].replace(":", ""))
+		s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+		s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+		s.sendto(b"\xff" * 6 + mac * 16, (sys.argv[2], 9))
+	EOF
+}
+
+# rsync exit 24 = files vanished during the run, not a problem
+run_rsync() {
+	local rc=0
+	rsync "$@" || rc=$?
+	[[ $rc -eq 0 || $rc -eq 24 ]] || fail "rsync failed (exit $rc), see journalctl --user -u backup-$MODE"
+}
+
+port_open() { timeout 3 bash -c "exec 3<>/dev/tcp/$NAS_IP/$1" 2>/dev/null; }
+
+# Sets NAS (base path), NAS_VERS (base for .versionen) and NAS_OPTS depending on the access
+nas_connect() {
+	if ! port_open 445 && ! port_open 873; then
+		# Wake it during the day like backup-hetzner; at night the NAS stays off (it shuts down at 01:00)
+		local h
+		h=$(date +%-H)
+		((h >= 7 && h < 23)) || later "NAS is asleep (not waking it at night), trying again later"
+		echo "NAS is asleep, waking it with WoL"
+		wake_nas
+		for _ in $(seq 40); do # up to 10 min: the NAS boots slowly
+			sleep 15
+			if port_open 445; then
+				sleep 30 # Samba needs a moment after the port is open
+				break
+			fi
+		done
+		port_open 445 || port_open 873 || fail "NAS did not wake up, trying again later"
+	fi
+	# NAS_VIA=smb forces SMB: faster for large first copies, because the NAS CPU computes no checksums there
+	if [[ ${NAS_VIA:-} != smb ]] && port_open 873 && [[ -r $NAS_PASS ]]; then
+		NAS=$NAS_RSYNC
+		NAS_VERS=/.versionen # daemon with chroot: / is the module (/srv/storage)
+		# xxh64: the fastest checksum that still verifies; the ARMv5 CPU of the NAS is the bottleneck otherwise
+		NAS_OPTS=(--password-file="$NAS_PASS" --checksum-choice=xxh64)
+		echo "NAS through the rsync daemon"
+	else
+		ls /mnt/NAS >/dev/null 2>&1 && mountpoint -q /mnt/NAS || fail "/mnt/NAS could not be mounted"
+		NAS=/mnt/NAS
+		NAS_VERS=/mnt/NAS/.versionen
+		NAS_OPTS=(--modify-window=2) # CIFS: coarse timestamps
+		echo "NAS through SMB"
+	fi
+}
+
+# Things that can be restored (dependencies, build output); applies to all targets
+EXCLUDES=(
+	--exclude=node_modules --exclude=venv --exclude=.venv --exclude=__pycache__
+	--exclude=.ipynb_checkpoints --exclude=dist --exclude=.turbo --exclude=.astro
+	--exclude=.expo --exclude=.cxx --exclude=.gradle
+	--exclude=android/build --exclude=android/app/build
+	--exclude='.stfolder*'
+)
+
+# Games (installations and saves) are not backed up; applies to Documents on all targets
+GAMES=(--exclude='/My Games' --exclude='/Rockstar Games')
+
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/backup-documents.lock"
+flock -w 3600 9 || fail "another backup run is stuck"
+
+case $MODE in
+storaged)
+	SRC=$HOME/Documents/
+	DST=/mnt/storageD/Documents/
+	mountpoint -q /mnt/storageD || fail "/mnt/storageD is not mounted"
+	run_rsync -a --info=stats1 "${DRY[@]}" \
+		--backup --backup-dir="/mnt/storageD/.versionen/$STAMP" \
+		--exclude='/.aufraeumen-*' "${GAMES[@]}" \
+		"${EXCLUDES[@]}" "$SRC" "$DST"
+	run_rsync -a --info=stats1 "${DRY[@]}" \
+		--backup --backup-dir="/mnt/storageD/.versionen/$STAMP/Pictures" \
+		"$HOME/Pictures/" /mnt/storageD/Pictures/
+	# Own scripts that stay out of the public dotfiles repo (personal rules, one-off system
+	# scripts). The repo scripts in ~/.local/bin are symlinks and are skipped, large files are
+	# programs. Straight to storageD, not through ~/Documents (that folder syncs to the phone);
+	# the "nas" run and Hetzner take it along from there.
+	run_rsync -a --no-links --max-size=200k --exclude=__pycache__ --info=stats1,nonreg0 "${DRY[@]}" \
+		--backup --backup-dir="/mnt/storageD/.versionen/$STAMP/local-bin" \
+		"$HOME/.local/bin/" /mnt/storageD/Documents/Backups/local-bin/
+	;;
+nas)
+	mountpoint -q /mnt/storageD || fail "/mnt/storageD is not mounted"
+	nas_connect
+	SRC=/mnt/storageD/Documents/
+	DST=$NAS/Documents/
+	run_rsync -rlt --info=stats1 "${DRY[@]}" "${NAS_OPTS[@]}" \
+		--backup --backup-dir="$NAS_VERS/Documents/$STAMP" \
+		"${GAMES[@]}" "${EXCLUDES[@]}" "$SRC" "$DST"
+	run_rsync -rlt --info=stats1 "${DRY[@]}" "${NAS_OPTS[@]}" \
+		--backup --backup-dir="$NAS_VERS/Pictures/$STAMP" \
+		/mnt/storageD/Pictures/ "$NAS/Pictures/"
+	;;
+*)
+	echo "Usage: ${0##*/} storaged|nas [--dry-run]" >&2
+	exit 2
+	;;
+esac
+
+if [[ ${#DRY[@]} -eq 0 ]]; then
+	# Record the success, otherwise backup-check runs it again
+	state=${XDG_STATE_HOME:-$HOME/.local/state}/backup
+	mkdir -p "$state" && date +%s >"$state/$MODE.ok"
+	notify low "Done: ${SRC} → ${DST}"
+fi
+echo "OK: $SRC -> $DST"

@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup router configuration -> storageD
+# Desktop only (GLaDOS), like the other backups; the script also checks that storageD is mounted.
+ConditionHost=GLaDOS
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/router-backup
+Nice=10
+IOSchedulingClass=idle

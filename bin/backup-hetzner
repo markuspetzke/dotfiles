@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Whole NAS -> Hetzner Storage Box (ssh alias `hetzner`, see HETZNER_HOST), encrypted with restic
+# (weekly, backup-hetzner.timer)
+#
+#   backup-hetzner                    # back up, tidy old snapshots; on the first Sunday of the month verify a sample
+#   backup-hetzner check              # read 5 % of the data back from Hetzner and verify it
+#   backup-hetzner <restic command>   # e.g. snapshots, mount ~/hetzner-restore, ls latest
+#
+# Backed up: /srv/storage (without Pictures/hid), /srv/gemeinsam, /srv/backup/enrichment-center.
+# Not: /srv/spiegel (only a copy of storage) and shares this user cannot read.
+# Runs on the PC because the ARMv5 NAS is too slow for encryption; reads through SMB.
+# Aborted runs are no problem: next time restic only uploads what is still missing.
+#
+# Local settings, not in git (~/.config/backup/):
+#   restic-hetzner.pass   repository password; without this file the backup is unreadable
+#   nas.env               NAS_MAC=aa:bb:cc:dd:ee:ff for Wake-on-LAN; NAS_IP=... and
+#                         HETZNER_HOST=<ssh alias of the storage box> if they differ
+set -euo pipefail
+
+export RESTIC_PASSWORD_FILE=$HOME/.config/backup/restic-hetzner.pass
+export RESTIC_CACHE_DIR=$HOME/.cache/restic
+
+NAS_IP=192.168.1.100
+NAS_MAC=""
+HETZNER_HOST=hetzner
+# shellcheck source=/dev/null
+[[ -r $HOME/.config/backup/nas.env ]] && . "$HOME/.config/backup/nas.env"
+export RESTIC_REPOSITORY=sftp:$HETZNER_HOST:/home/restic
+STAGE=$HOME/.cache/backup-hetzner # /srv/backup is not shared, it is fetched over ssh first
+
+notify() { # notify <urgency> <text>
+	command -v notify-send >/dev/null && notify-send -u "$1" -a Backup "Backup (Hetzner)" "$2" || true
+}
+fail() { echo "ERROR: $*" >&2; notify critical "$*"; exit 1; }
+
+port_open() { timeout 3 bash -c "exec 3<>/dev/tcp/$NAS_IP/$1" 2>/dev/null; }
+
+# Magic packet to the NAS (PC and NAS are in the same LAN)
+wake_nas() {
+	[[ -n $NAS_MAC ]] || fail "NAS_MAC is not set (~/.config/backup/nas.env), cannot wake the NAS"
+	python3 - "$NAS_MAC" "${NAS_IP%.*}.255" <<-'EOF'
+		import socket, sys
+		mac = bytes.fromhex(sys.argv[1].replace(":", ""))
+		s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+		s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+		s.sendto(b"\xff" * 6 + mac * 16, (sys.argv[2], 9))
+	EOF
+}
+
+nas_up() {
+	port_open 445 && return
+	echo "NAS is asleep, waking it with WoL"
+	wake_nas
+	for _ in $(seq 40); do # up to 10 min: the NAS boots slowly
+		sleep 15
+		port_open 445 && sleep 30 && return # Samba needs a moment after the port is open
+	done
+	fail "NAS did not wake up, trying again later"
+}
+
+case ${1:-} in
+"") ;;
+check)
+	restic check --read-data-subset=5%
+	exit
+	;;
+*)
+	exec restic "$@"
+	;;
+esac
+
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/backup-hetzner.lock"
+flock -n 9 || fail "another Hetzner run is active"
+
+nas_up
+for m in /mnt/NAS /mnt/NAS-gemeinsam; do
+	ls "$m" >/dev/null 2>&1 && mountpoint -q "$m" || fail "$m could not be mounted"
+done
+
+# Remove locks of aborted runs (PC off, suspend), otherwise forget/prune fails; active ones stay
+restic unlock || true
+
+mkdir -p "$STAGE"
+rsync -a --delete nas:/srv/backup/enrichment-center/ "$STAGE/enrichment-center/" ||
+	fail "/srv/backup/enrichment-center could not be fetched"
+
+# --ignore-inode/--ignore-ctime: CIFS with noserverino gives no stable inodes,
+# otherwise restic reads everything again every time. --host: the snapshots belong to the NAS, not the PC.
+rc=0
+restic backup --host storage-cube --ignore-inode --ignore-ctime \
+	--exclude=/mnt/NAS/Pictures/hid \
+	--exclude=/mnt/NAS/Backups/Proxmox \
+	--exclude='/mnt/NAS/Documents/My Games' --exclude='/mnt/NAS/Documents/Rockstar Games' \
+	--exclude=node_modules --exclude=venv --exclude=.venv --exclude=__pycache__ \
+	--exclude=.ipynb_checkpoints --exclude=.turbo --exclude=.astro --exclude=.expo \
+	--exclude=.cxx --exclude=.gradle --exclude='android/build' --exclude='android/app/build' \
+	/mnt/NAS /mnt/NAS-gemeinsam "$STAGE/enrichment-center" || rc=$?
+# Exit 3 = some files could not be read, the snapshot was created anyway
+[[ $rc -eq 0 || $rc -eq 3 ]] || fail "restic backup failed (exit $rc), see journalctl --user -u backup-hetzner"
+
+restic forget --host storage-cube --keep-weekly 4 --keep-monthly 12 --keep-yearly 3 --prune ||
+	fail "restic forget/prune failed"
+
+if (($(date +%-d) <= 7)); then
+	restic check --read-data-subset=5% || fail "restic check reports errors in the Hetzner repository!"
+fi
+
+# Record the success, otherwise backup-check runs it again
+state=${XDG_STATE_HOME:-$HOME/.local/state}/backup
+mkdir -p "$state" && date +%s >"$state/hetzner.ok"
+
+# The NAS is awake right now: check the SMART status and the mirror run too
+"$HOME/.config/bin/backup-check" nas || true
+
+[[ $rc -eq 3 ]] && notify normal "Done, but some files could not be read (journalctl --user -u backup-hetzner)" ||
+	notify low "Done: NAS → Hetzner"
+echo OK

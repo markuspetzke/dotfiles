@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly router configuration backup
+
+[Timer]
+# Before backup-storaged (Sun 11:00): the NAS and Hetzner runs of the same day take it along.
+OnCalendar=Sun 10:30
+# PC was off -> catch up at the next login
+Persistent=true
+
+[Install]
+WantedBy=timers.target

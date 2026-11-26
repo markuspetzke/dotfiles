@@ -8,8 +8,8 @@
 #   backup-check          # check and catch up
 #   backup-check status   # show only
 #   backup-check nas      # only the NAS health (backup-hetzner calls it while the NAS is up)
-# The backup scripts (~/.local/bin/backup-documents, backup-hetzner) write successes as
-# Unix time to ~/.local/state/backup/<name>.ok.
+# The backup scripts (bin/backup-documents, backup-hetzner, router-backup) write
+# successes as Unix time to ~/.local/state/backup/<name>.ok.
 set -u
 state=${XDG_STATE_HOME:-$HOME/.local/state}/backup
 now=$(date +%s)
@@ -64,6 +64,7 @@ backups=(
 	"storaged backup-storaged.service Documents+Pictures -> storageD"
 	"nas backup-nas.service storageD -> NAS"
 	"hetzner backup-hetzner.service NAS -> Hetzner"
+	"router router-backup.service Router config -> storageD"
 )
 
 chain=false
