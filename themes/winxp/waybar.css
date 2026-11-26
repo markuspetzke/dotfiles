@@ -67,9 +67,11 @@ window#waybar > box {
     color: #ffffff;
 }
 
-/* Notification area on the right (tray): one continuous light blue field, icons + clock only */
-#power-profiles-daemon, #idle_inhibitor, #custom-headset, #custom-uptime, #pulseaudio, #network,
-#cpu, #memory, #temperature, #battery, #backlight, #bluetooth, #tray, #clock {
+/* Notification area on the right (tray): one continuous light blue field, icons + clock only.
+   All modules on the right (class "module") plus the ones base.css styles by name. */
+.modules-right .module,
+#idle_inhibitor,
+#clock {
     background-image: linear-gradient(to bottom, #0c59b9 0%, #139ee9 6%, #18b9f0 20%, #12a5ec 60%, #0f8ee3 92%, #0b6fd0 100%);
     color: #ffffff;
     border-left: none;

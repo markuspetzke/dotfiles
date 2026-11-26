@@ -57,22 +57,14 @@ window#waybar > box {
     padding: 0 12px;
 }
 
-/* Modules: flat, separated only by vertical lines. */
-#mpris,
-#power-profiles-daemon,
-#custom-headset,
-#custom-uptime,
-#idle_inhibitor,
-#pulseaudio,
-#network,
-#cpu,
-#memory,
-#temperature,
-#battery,
-#backlight,
-#bluetooth,
-#clock,
-#tray {
+/* Modules: flat, separated only by vertical lines. Waybar gives every module the class
+   "module", so this covers all modules on the right without naming them: a new module
+   needs no CSS. #mpris sits on the left and is listed by name.
+   Themes that restyle the modules use the same selector. A module that gets its own
+   "#name { ... }" rule in this file (#mpris, #idle_inhibitor, #clock) outranks it, so
+   such a theme rule has to name those too (see winxp, tokyonight). */
+.modules-right .module,
+#mpris {
     background: transparent;
     color: @foreground;
     border-left: 1px solid @surface2;
@@ -85,9 +77,11 @@ window#waybar > box {
 
 #power-profiles-daemon.performance { color: @orange; }
 #power-profiles-daemon.power-saver { color: @olive; }
-#custom-headset.warning { color: @orange; }
-#custom-headset.critical { color: @red; }
-#custom-headset.charging { color: @olive; }
+/* Battery of a device (headset, phone): the scripts print the class "device-battery"
+   plus the state, so another device needs no CSS either. */
+.module.device-battery.warning { color: @orange; }
+.module.device-battery.critical { color: @red; }
+.module.device-battery.charging { color: @olive; }
 
 #idle_inhibitor { color: @muted; }
 #idle_inhibitor.activated { color: @accent; }

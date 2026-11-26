@@ -43,6 +43,21 @@ On the laptop (profile `laptop`) the shader and the animated border are off by d
 | `nvim.lua` | `nvim/lua/config/theme.lua` (colorscheme, gruvbox overrides, highlights) |
 | `wallpaper.png`, `wallpaper.py` | `bin/theme-wallpaper` -> `~/.local/state/theme/wallpaper.png` (hyprpaper, hyprlock); `wallpaper.py` generates the images |
 
+### Waybar CSS
+
+`waybar/base.css` styles all modules on the right through `.modules-right .module` (Waybar gives
+every module the class `module`), so a new module needs no CSS in any theme. A theme that
+reshapes the modules (winxp, tokyonight, win31) uses the same selector. The modules `base.css`
+styles by name (`#mpris`, `#idle_inhibitor`, `#clock`) outrank it; such a theme rule names them
+as well, e.g. `.modules-right .module, #idle_inhibitor, #clock { ... }`.
+
+Custom modules that show the battery of a device (headset, phone) print the class
+`device-battery` plus the state (`warning`, `critical`, `charging`) and get their colors from
+`.module.device-battery...` in `base.css`; a theme can override those.
+
+`dotfiles-check` loads the Waybar and Thunar CSS of every theme in GTK and checks that every
+color used is defined in the theme's `waybar-colors.css`.
+
 ## Optional extras
 
 | File | Effect | Themes |

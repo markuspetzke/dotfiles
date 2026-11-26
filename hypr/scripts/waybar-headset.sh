@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Waybar: battery level of the Arctis 7 through headsetcontrol (JSON output).
+# The class "device-battery" plus the state gives it the shared colors from waybar/base.css.
 set -u
 
 if ! command -v headsetcontrol >/dev/null 2>&1; then
-    printf '%s\n' '{"text":"","class":"unavailable","tooltip":"headsetcontrol is not installed"}'
+    printf '%s\n' '{"text":"","class":["device-battery","unavailable"],"tooltip":"headsetcontrol is not installed"}'
     exit 0
 fi
 
@@ -23,11 +24,11 @@ done < <(headsetcontrol -b -o env 2>/dev/null)
 
 case "${status:-}" in
     BATTERY_CHARGING)
-        printf '{"text":"󰂄 %s%%","class":"charging","tooltip":"Arctis 7: charging (%s%%)"}\n' "$level" "$level"
+        printf '{"text":"󰂄 %s%%","class":["device-battery","charging"],"tooltip":"Arctis 7: charging (%s%%)"}\n' "$level" "$level"
         ;;
     BATTERY_AVAILABLE)
         if ((level <= 0)); then
-            printf '%s\n' '{"text":"","class":"off","tooltip":"Arctis 7: off"}'
+            printf '%s\n' '{"text":"","class":["device-battery","off"],"tooltip":"Arctis 7: off"}'
             exit 0
         fi
         remaining=""
@@ -39,9 +40,9 @@ case "${status:-}" in
         class=normal
         ((level <= 30)) && class=warning
         ((level <= 15)) && class=critical
-        printf '{"text":"%s %s%%","class":"%s","tooltip":"Arctis 7: %s%%%s"}\n' "$icon" "$level" "$class" "$level" "$remaining"
+        printf '{"text":"%s %s%%","class":["device-battery","%s"],"tooltip":"Arctis 7: %s%%%s"}\n' "$icon" "$level" "$class" "$level" "$remaining"
         ;;
     *)
-        printf '%s\n' '{"text":"","class":"off","tooltip":"Arctis 7: off / not connected"}'
+        printf '%s\n' '{"text":"","class":["device-battery","off"],"tooltip":"Arctis 7: off / not connected"}'
         ;;
 esac

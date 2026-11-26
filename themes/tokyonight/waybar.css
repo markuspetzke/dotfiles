@@ -5,12 +5,6 @@ window#waybar {
     border-bottom: none;
 }
 
-/* Reset separators and field style from base.css */
-#mpris, #power-profiles-daemon, #custom-headset, #custom-uptime, #idle_inhibitor,
-#pulseaudio, #network, #cpu, #memory, #temperature, #battery, #backlight, #bluetooth, #clock, #tray {
-    border-left: none;
-}
-
 * {
     border: none;
     border-radius: 0;
@@ -68,22 +62,14 @@ window#waybar {
     padding: 0 12px;
 }
 
-/* Shared module shape: compact colored pills. */
+/* Shared module shape: compact colored pills instead of the separators from base.css.
+   All modules on the right (class "module") plus the ones base.css styles by name. */
+.modules-right .module,
 #mpris,
-#power-profiles-daemon,
-#custom-headset,
 #idle_inhibitor,
-#pulseaudio,
-#network,
-#cpu,
-#memory,
-#temperature,
-#battery,
-#backlight,
-#bluetooth,
-#clock,
-#tray {
+#clock {
     background: @background-light;
+    border-left: none;
     border-radius: 7px;
     margin: 2px 2px;
     padding: 0 9px;
@@ -100,10 +86,11 @@ window#waybar {
 #power-profiles-daemon { color: @green; }
 #power-profiles-daemon.performance { color: @red; }
 #power-profiles-daemon.power-saver { color: @yellow; }
-#custom-headset { color: @blue; }
-#custom-headset.warning { color: @yellow; }
-#custom-headset.critical { color: @red; }
-#custom-headset.charging { color: @green; }
+/* Battery of a device (headset, phone), see base.css */
+.module.device-battery { color: @blue; }
+.module.device-battery.warning { color: @yellow; }
+.module.device-battery.critical { color: @red; }
+.module.device-battery.charging { color: @green; }
 
 #idle_inhibitor { color: @comment; }
 #idle_inhibitor.activated { color: @yellow; }

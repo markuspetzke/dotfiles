@@ -39,9 +39,8 @@ window#waybar {
     border-right: 2px solid #ffffff;
 }
 
-/* Modules separated by sunken edges instead of lines. */
-#power-profiles-daemon, #idle_inhibitor, #custom-headset, #pulseaudio, #network,
-#cpu, #memory, #temperature, #tray {
+/* Modules separated by sunken edges instead of lines (all modules on the right, see base.css). */
+.modules-right .module {
     border-left: 1px solid #808080;
     box-shadow: inset 1px 0 #ffffff;
 }
@@ -54,6 +53,7 @@ window#waybar {
     border-left: 2px solid #808080;
     border-bottom: 2px solid #ffffff;
     border-right: 2px solid #ffffff;
+    box-shadow: none;
     margin: 2px 2px 2px 6px;
 }
 
