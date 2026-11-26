@@ -131,6 +131,12 @@ hl.bind(
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
+-- Discord deafen/mute on XF86Tools/XF86Launch5 (wev: key 191/192; Discord shows them as UNK191/192).
+-- Discord registers its shortcuts through the xdg portal, so Hyprland has to trigger them
+-- (`hyprctl globalshortcuts` lists the names).
+hl.bind("XF86Tools", hl.dsp.global("discord:discord-toggle-deafen"), { locked = true })
+hl.bind("XF86Launch5", hl.dsp.global("discord:discord-toggle-mute"), { locked = true })
+
 -- Stream (desktop only): OBS hotkeys only work with OBS focused under Wayland,
 -- so they go through Hyprland. Scripts live in ~/.config/bin (linked into ~/.local/bin).
 if host.is_desktop then
