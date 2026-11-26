@@ -3,6 +3,13 @@
 vim.api.nvim_create_autocmd("ColorScheme", {
   group = vim.api.nvim_create_augroup("user_highlights", { clear = true }),
   callback = function()
+    -- Terminal buffers: tools such as Expo/tRPC print light text on a cyan background
+    -- (`bun run dev` query logs). Pale cyan makes that unreadable, so use darker ones.
+    if vim.o.background == "dark" then
+      vim.g.terminal_color_6 = "#0e7490"
+      vim.g.terminal_color_14 = "#1b8aa6"
+    end
+
     -- Own additions only for schemes with a known palette; others stay untouched.
     local palettes = {
       tokyonight = {

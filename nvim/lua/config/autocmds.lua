@@ -132,9 +132,9 @@ vim.api.nvim_create_autocmd("LspAttach", {
     -- Do not also run ESLint fixes synchronously on every save:
     -- conform does the formatting; ESLint fixes stay available manually through
     -- code actions and so never block a `:wq`.
-    -- Inlay hints (types/parameter names in the code) on by default; <leader>uh toggles.
+    -- Inlay hints (types/parameter names in the code) on by default; <leader>uh toggles for all buffers (vim.g.inlay_hints).
     -- Exception: buffers with Blockman on (it does not get along with inlay hints, see ui.lua).
-    if client and client:supports_method("textDocument/inlayHint") and not vim.b[args.buf].block_on then
+    if client and client:supports_method("textDocument/inlayHint") and vim.g.inlay_hints ~= false and not vim.b[args.buf].block_on then
       vim.lsp.inlay_hint.enable(true, { bufnr = args.buf })
     end
     if client and client:supports_method("textDocument/documentHighlight") then
