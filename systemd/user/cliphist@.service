@@ -1,10 +1,11 @@
 [Unit]
-Description=Clipboard history for images
+Description=Clipboard history (%i)
 PartOf=hypr-session.target
 After=hypr-session.target
 
+# One instance per clipboard type: cliphist@text, cliphist@image (wl-paste watches one type only).
 [Service]
-ExecStart=/usr/bin/wl-paste --type image --watch /usr/bin/cliphist store
+ExecStart=/usr/bin/wl-paste --type %i --watch /usr/bin/cliphist store
 Restart=on-failure
 RestartSec=2
 TimeoutStopSec=5
