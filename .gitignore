@@ -56,3 +56,6 @@ hypr/.monitor-profile
 
 !.gitignore
 !CLAUDE.md
+# uBlock Origin "My filters" (imported by hand, see browser/README.md)
+!browser/
+!browser/**

@@ -1,0 +1,46 @@
+||4chan.org^$important
+||4channel.org^$important
+||4cdn.org^$important
+
+! YouTube: feed, Shorts, suggestions
+youtube.com##ytd-browse[page-subtype="home"] ytd-rich-grid-renderer
+youtube.com##ytd-rich-section-renderer, ytd-reel-shelf-renderer
+youtube.com###secondary
+youtube.com##.ytp-ce-element, .ytp-endscreen-content
+youtube.com##yt-thumbnail-view-model, ytd-thumbnail
+youtube.com##ytd-download-button-renderer
+
+! YouTube: Sidebar
+youtube.com##ytd-guide-renderer a[href^="/shorts"], ytd-mini-guide-renderer a[href^="/shorts"]
+youtube.com##ytd-guide-renderer #footer
+youtube.com##ytd-guide-renderer ytd-guide-section-renderer:nth-of-type(1)
+youtube.com##ytd-guide-renderer ytd-guide-section-renderer:nth-of-type(4)
+youtube.com##ytd-guide-renderer ytd-guide-section-renderer:nth-of-type(5)
+youtube.com##ytd-guide-downloads-entry-renderer
+youtube.com##ytd-guide-collapsible-entry-renderer
+youtube.com##ytd-guide-collapsible-section-entry-renderer ytd-guide-entry-renderer:nth-of-type(2)
+youtube.com##ytd-mini-guide-renderer ytd-mini-guide-entry-renderer:nth-of-type(1)
+
+! Reddit
+reddit.com###left-sidebar-container, #right-sidebar-container
+reddit.com##community-highlight-carousel
+reddit.com##:not(:matches-path(/^\/((r\/(?!popular\/|all\/))|(user|u)\/)/)) #main-content
+
+! Instagram
+instagram.com##a[href="/reels/"], a[href="/explore/"]
+instagram.com##article:has(a[href*="/reel/"])
+
+! Twitch (ads)
+twitch.tv##+js(twitch-videoad)
+
+! Pinterest
+pinterest.com##div.xsItemsCenter_K.xsDisplayFlex_k.xsDirectionColumn_k.box_k > div.box_k > .relative_K.box_k > .relative_K.box_k
+pinterest.com##div.xsItemsCenter_K.xsDisplayFlex_k.xsDirectionColumn_k.box_k > div.box_k > .relative_K.box_k > .xsDisplayBlock_k.box_k > .box_k > .parentButton_C
+pinterest.com##.xsItemsStretch_K.xsDirectionColumn_k.overflowAuto_K.justifyStart_K.flexGrow_K.columnGap0_w.rowGap0_w.Flex_w
+pinterest.com##.sticky_K
+
+! Gmail
+mail.google.com##.kpjYwe, .s1rbBe, .VYBDae-JX-ano, .e5IPTd.r4vW1e, .aUx
+
+! Nov 26, 2026 https://www.reddit.com
+www.reddit.com##.m\:block.hidden
