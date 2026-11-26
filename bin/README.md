@@ -14,8 +14,7 @@ for f in ~/.config/bin/*; do [ "${f##*.}" = md ] || ln -sf "$f" ~/.local/bin/; d
 | `menu` | start menu (Super key, start button in the bar): the theme's own `startmenu.py` (winxp), hyprlauncher otherwise; stays in the background, every call shows or hides it. If the theme's menu cannot start (e.g. `python-gobject` is missing), hyprlauncher opens instead and a notification says why |
 | `idle-test` | test the idle chain (laptop: dimming, then screensaver, lock, DPMS) with short timeouts; shortens the profile's hypridle config and the shared `hypridle-common.conf` |
 | `launcher-hide` | hide programs listed in `hypr/launcher-hidden.txt` from the launcher (they stay installed) |
-| `theme-greeter` | adapt the login screen (sysc-greet) to the theme; once `sudo greeter-setup` |
-| `greeter-setup` | one-time root setup for `theme-greeter` (with sudo) |
+| `theme-greeter` | adapt the login screen (sysc-greet) to the theme |
 | `theme-browser` | build the browser theme (Helium) from `themes/<name>/browser.json` |
 | `theme-fastfetch-logo` | build the fastfetch logo of the active theme: `private/logo.png` as pixel art, `fastfetch-logo.txt` otherwise (called by `theme`) |
 | `video-tags` | mark windows with playing video so they are not dimmed (only for themes with dimming; runs on window and player events, `media-watch.service`) |
@@ -35,7 +34,6 @@ for f in ~/.config/bin/*; do [ "${f##*.}" = md ] || ln -sf "$f" ~/.local/bin/; d
 | `stream-setup-backup` | copy the OBS/PipeWire setup to `~/Documents/Twitch/setup` (before `backup-storaged`) |
 | `sonycam` | Sony α7 III as a webcam: gphoto2 -> ffmpeg -> v4l2loopback (`/dev/video10` "SonyCam"); reconnects by itself and reloads the OBS source |
 | `obs-spiel` | Steam launch option `obs-spiel %command%`: game sound to the OBS sink `obs_spiel`, picture through obs-vkcapture; `obs-spiel-audio` is its watcher that moves streams of games that pick the default output themselves |
-| `nef-zu-avif` | convert RAW files (NEF/DNG/ARW/CR2) to AVIF next to the original, keeping EXIF and the modification time (`-q` quality, `-j` jobs, `-f` overwrite) |
 | `bild-drehen` | rotate images (`bild-drehen left\|right FILE...`; the Thunar actions pass `links`/`rechts`): JPG lossless, AVIF/PNG re-encoded, RAW through the Orientation tag |
 | `router-backup` | weekly OpenWrt config archive (`sysupgrade -b`) from the router to `/mnt/storageD/Documents/Backups/Router` (`router-backup.timer`, Sun 10:30; keeps 8), from there on to the NAS and Hetzner. Uses `~/.ssh/router-backup`, which the router only allows to produce the archive (forced command in `authorized_keys`) |
 | `gaming-gate` | gaming only after the gym (desktop profile only): `gaming-gate.service` quits Steam, Prism Launcher and games while there is no `gym-YYYY-MM-DD` file for today (day ends 04:00); Wednesday, Saturday and Sunday are free (`GAMING_GATE_FREE_DAYS`). The phone (Tasker) creates the file after a gym visit and Syncthing brings it over (`GAMING_GATE_DIR`, default a hidden folder in the Obsidian vault). `gaming-gate status`/`check` show the state |

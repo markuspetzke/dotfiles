@@ -1,5 +1,5 @@
 # Login screen (sysc-greet) -- Office. `theme` copies the file to
-# /var/lib/sysc-greet/themes/ and selects it (setup: bin/greeter-setup).
+# /var/lib/sysc-greet/themes/ and selects it.
 name = "office"
 
 [colors]

@@ -151,13 +151,6 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
 	"$cfg/bin/menu" --preload
 	apply_icons
 	reload_gtk
-	# Spotify (Spicetify): color scheme = theme name (themes/spicetify/color.ini), no restart
-	spotify_note=""
-	if command -v spicetify >/dev/null && grep -q "^\[$name\]" "$themes/spicetify/color.ini" 2>/dev/null; then
-		spicetify config current_theme DesktopTheme color_scheme "$name" >/dev/null 2>&1 &&
-			spicetify refresh -n >/dev/null 2>&1 || true
-		pgrep -x spotify >/dev/null && spotify_note=", Spotify: after restart"
-	fi
 	thunar_note=""
 	if pgrep -x thunar >/dev/null; then
 		if hyprctl clients -j | grep -qi '"class": "thunar"'; then
@@ -176,7 +169,7 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
 	pkill -USR1 -x kitty || true
 	msg="$name is active"
 	pgrep -x helium >/dev/null && msg="$msg (Helium: after restart)"
-	msg="$msg$thunar_note$spotify_note"
+	msg="$msg$thunar_note"
 	notify-send -t 3000 "Theme" "$msg"
 fi
 echo "Theme: $name"

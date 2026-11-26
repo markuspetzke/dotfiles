@@ -5,7 +5,7 @@
 # Does: link scripts into ~/.local/bin, hook up the bash config and the commit check,
 # install the pixel font (Departure Mono Nerd Font, OFL) if missing,
 # enable the session services, tidy up the launcher, set the theme.
-# At the end: missing programs and the one-time sudo steps (logind, greeter, ...).
+# At the end: missing programs and the one-time sudo steps (logind, ...).
 set -euo pipefail
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 profile=$("$cfg/hypr/scripts/hypr-profile.sh")
@@ -67,9 +67,6 @@ check_system() {
 			echo "    Note: hibernation not set up, idle and lid use plain suspend"
 	fi
 	# power-profiles-daemon needs no enable: it starts on demand through D-Bus
-	if [[ -f /etc/greetd/hyprland-greeter-config.lua && ! -O /var/lib/sysc-greet/themes ]]; then
-		todo+=("sudo $cfg/bin/greeter-setup   # login screen follows the theme")
-	fi
 	if ((${#todo[@]})); then
 		printf '    %s\n' "${todo[@]}"
 	else
@@ -125,13 +122,6 @@ systemctl --user daemon-reload
 # Starts all session services with Hyprland (the link for it is not in git)
 systemctl --user enable --quiet hypr-session.target
 systemctl --user start theme-wallpaper.timer 2>/dev/null || true
-
-# Spotify: link the Spicetify theme (color schemes in themes/spicetify/color.ini)
-if command -v spicetify >/dev/null; then
-	themes_dir=$(dirname "$(spicetify -c 2>/dev/null)")/Themes
-	mkdir -p "$themes_dir" && ln -sfn "$cfg/themes/spicetify" "$themes_dir/DesktopTheme"
-	echo "    Spicetify: DesktopTheme linked (needed once: spicetify backup apply)"
-fi
 
 echo "5/7 Tidy up the launcher"
 "$cfg/bin/launcher-hide" >/dev/null || true

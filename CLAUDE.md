@@ -62,4 +62,4 @@ otherwise they do not end up in the repo. Never versioned:
   without media titles in the bar. The `private/` files themselves never go into the repo.
 - Commits only under the user's name, no Co-Authored-By line and no mention of Claude.
   Do not push, the user does that.
-- Do not run sudo steps (e.g. `bin/greeter-setup`) yourself; tell the user.
+- Do not run sudo steps (e.g. `/etc` or `/var/lib` changes) yourself; tell the user.

@@ -2,7 +2,7 @@
 # Adapt the login screen (sysc-greet) to the desktop theme:
 # themes/*/greeter.toml -> /var/lib/sysc-greet/themes/<name>.toml, active theme ->
 # /var/lib/sysc-greet/shell-theme/theme (the greeter reads it at its next start).
-# Called by `theme`. One-time setup (root): sudo ~/.config/bin/greeter-setup
+# Called by `theme`. Does nothing unless the user may write to /var/lib/sysc-greet (root setup).
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 base=/var/lib/sysc-greet
 [ -w "$base/themes" ] && [ -w "$base/shell-theme" ] || exit 0

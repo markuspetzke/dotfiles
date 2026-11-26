@@ -33,10 +33,9 @@ On the laptop (profile `laptop`) the shader and the animated border are off by d
 | `waybar-modules.jsonc` | `waybar/config*.jsonc` (overrides only; included before `modules.jsonc`) |
 | `kitty.conf` | `include` at the end of `kitty/kitty.conf` |
 | `hyprlock.conf` | `source` in `hypr/hyprlock.conf` |
-| `greeter.toml` | login screen colors (sysc-greet); once `sudo ~/.config/bin/greeter-setup` |
+| `greeter.toml` | login screen colors (sysc-greet) |
 | `thunar.css` | Thunar windows (included through `gtk-3.0/gtk.css`); Thunar reads it only at startup, `theme` quits a Thunar without open windows |
 | `(private/)icon-theme/<Name>/` | icon theme (gsettings), e.g. XP folders in Thunar; Adwaita otherwise |
-| `themes/spicetify/color.ini` (section `[<name>]`), `user.css` | Spotify colors through Spicetify (theme `DesktopTheme`); applies after restarting Spotify |
 | `hyprtoolkit.conf` | symlink `hypr/hyprtoolkit.conf` (launcher) |
 | `dunst.conf` | symlink `dunst/dunstrc.d/50-theme.conf` |
 | `fastfetch.jsonc`, `fastfetch-logo.txt` | symlink `fastfetch/config.jsonc` |
