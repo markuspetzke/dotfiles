@@ -65,6 +65,17 @@ hl.window_rule({
 	move = "0 0",
 })
 
+-- Wine's system tray (a tiny untitled explorer.exe window per prefix) shows up as a stray
+-- 160x20 window next to launchers like Rockstar's. Park it on a hidden special workspace.
+-- Virtual desktop windows are not matched: they have a title.
+hl.window_rule({
+	name = "wine-tray-hide",
+	match = { class = "^explorer\\.exe$", title = "^$" },
+
+	workspace = "special:wine-tray silent",
+	no_focus = true,
+})
+
 -- hyprlauncher: the semi-transparent background (hyprtoolkit.conf) gets blur,
 -- the rest of the screen is dimmed slightly.
 hl.layer_rule({
