@@ -160,3 +160,43 @@ vim.api.nvim_create_autocmd("LspAttach", {
     end
   end,
 })
+
+-- Caps Lock acts as Escape only while Neovim has the focus: Hyprland's keyboard
+-- option is switched on focus changes, everywhere else the key stays Caps Lock.
+if vim.env.HYPRLAND_INSTANCE_SIGNATURE and vim.fn.executable("hyprctl") == 1 then
+  local focused = false
+
+  local function set_caps(option, wait)
+    local lua = ('hl.config({ input = { kb_options = "%s" } })'):format(option)
+    local ok, job = pcall(vim.system, { "hyprctl", "eval", lua }, { text = true })
+    if ok and wait then
+      job:wait(500)
+    end
+  end
+
+  vim.api.nvim_create_autocmd({ "VimEnter", "FocusGained", "VimResume" }, {
+    group = augroup("caps_escape_on"),
+    callback = function()
+      if #vim.api.nvim_list_uis() == 0 then
+        return
+      end
+      focused = true
+      -- Wait a moment, so another Neovim that just lost the focus resets the option first.
+      vim.defer_fn(function()
+        if focused then
+          set_caps("caps:escape")
+        end
+      end, 80)
+    end,
+  })
+
+  vim.api.nvim_create_autocmd({ "FocusLost", "VimSuspend", "VimLeavePre" }, {
+    group = augroup("caps_escape_off"),
+    callback = function(event)
+      if focused then
+        focused = false
+        set_caps("", event.event ~= "FocusLost")
+      end
+    end,
+  })
+end
