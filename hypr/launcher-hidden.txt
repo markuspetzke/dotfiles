@@ -8,4 +8,13 @@ libreoffice-draw.desktop
 libreoffice-math.desktop
 libreoffice-startcenter.desktop
 vlc.desktop
-com.github.aliencoweatcake.imageviewer.desktop
+htop.desktop
+nvim.desktop
+scrcpy.desktop
+scrcpy-console.desktop
+org.kde.kdeconnect.nonplasma.desktop
+org.kde.kdeconnect.sms.desktop
+protontricks.desktop
+winetricks.desktop
+org.gnome.Loupe.desktop
+mpv.desktop
