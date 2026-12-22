@@ -65,57 +65,17 @@ return {
           vim.cmd.RustLsp("joinLines")
         end, "Join lines (Rust)")
       end,
+      -- Only what differs from rust-analyzer's defaults (build scripts, proc macros and
+      -- inlay hints are on by default). All settings: rust-analyzer --print-config-schema
       default_settings = {
         ["rust-analyzer"] = {
-          cargo = {
-            allFeatures = true,
-            loadOutDirsFromCheck = true,
-            buildScripts = {
-              enable = true,
-            },
-          },
-          check = {
-            command = "clippy",
-          },
+          cargo = { features = "all" },
+          check = { command = "clippy" },
           procMacro = {
-            enable = true,
             ignored = {
               ["async-trait"] = { "async_trait" },
               ["napi-derive"] = { "napi" },
               ["async-recursion"] = { "async_recursion" },
-            },
-          },
-          -- Inlay hints configuration
-          inlayHints = {
-            bindingModeHints = {
-              enable = false,
-            },
-            chainingHints = {
-              enable = true,
-            },
-            closingBraceHints = {
-              enable = true,
-              minLines = 25,
-            },
-            closureReturnTypeHints = {
-              enable = "never",
-            },
-            lifetimeElisionHints = {
-              enable = "never",
-              useParameterNames = false,
-            },
-            maxLength = 25,
-            parameterHints = {
-              enable = true,
-            },
-            reborrowHints = {
-              enable = "never",
-            },
-            renderColons = true,
-            typeHints = {
-              enable = true,
-              hideClosureInitialization = false,
-              hideNamedConstructor = false,
             },
           },
         },
