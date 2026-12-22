@@ -174,6 +174,14 @@ if vim.env.HYPRLAND_INSTANCE_SIGNATURE and vim.fn.executable("hyprctl") == 1 the
     end
   end
 
+  local function caps_escape_after(ms)
+    vim.defer_fn(function()
+      if focused then
+        set_caps("caps:escape")
+      end
+    end, ms)
+  end
+
   vim.api.nvim_create_autocmd({ "VimEnter", "FocusGained", "VimResume" }, {
     group = augroup("caps_escape_on"),
     callback = function()
@@ -182,11 +190,16 @@ if vim.env.HYPRLAND_INSTANCE_SIGNATURE and vim.fn.executable("hyprctl") == 1 the
       end
       focused = true
       -- Wait a moment, so another Neovim that just lost the focus resets the option first.
-      vim.defer_fn(function()
-        if focused then
-          set_caps("caps:escape")
-        end
-      end, 80)
+      caps_escape_after(80)
+    end,
+  })
+
+  -- Saving a Hyprland file makes Hyprland reload its config, and that drops the option.
+  vim.api.nvim_create_autocmd("BufWritePost", {
+    group = augroup("caps_escape_reload"),
+    pattern = "*/hypr/*.lua",
+    callback = function()
+      caps_escape_after(500)
     end,
   })
 
