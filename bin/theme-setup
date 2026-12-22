@@ -101,7 +101,8 @@ git -C "$cfg" config core.hooksPath .githooks
 git config --global user.name >/dev/null || echo "    Note: git name and mail missing (git config --global user.name/user.email)"
 
 echo "3/7 Fonts"
-if ! fc-list : family | grep -q "DepartureMono Nerd Font"; then
+fonts=$(fc-list : family || true)
+if ! grep -q "DepartureMono Nerd Font" <<<"$fonts"; then
 	tmp=$(mktemp -d)
 	trap 'rm -rf "$tmp"' EXIT
 	curl -sSfL -o "$tmp/dm.tar.xz" https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/DepartureMono.tar.xz
@@ -114,7 +115,7 @@ else
 	echo "    Departure Mono Nerd Font present"
 fi
 for fam in "FiraCode Nerd Font" "Noto Sans"; do
-	fc-list : family | grep -q "$fam" || echo "    MISSING: $fam (install the package ttf-firacode-nerd or noto-fonts)"
+	grep -q "$fam" <<<"$fonts" || echo "    MISSING: $fam (install the package ttf-firacode-nerd or noto-fonts)"
 done
 
 echo "4/7 systemd"

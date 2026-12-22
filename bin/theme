@@ -153,7 +153,7 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
 	reload_gtk
 	thunar_note=""
 	if pgrep -x thunar >/dev/null; then
-		if hyprctl clients -j | grep -qi '"class": "thunar"'; then
+		if grep -qi '"class": "thunar"' <<<"$(hyprctl clients -j)"; then
 			thunar_note=", Thunar: after restart"
 		else
 			thunar -q 2>/dev/null || true

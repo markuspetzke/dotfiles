@@ -25,7 +25,7 @@ restore() {
 }
 trap restore EXIT INT TERM HUP
 
-if playerctl -a status 2>/dev/null | grep -q Playing; then
+if grep -q Playing <<<"$(playerctl -a status 2>/dev/null)"; then
 	echo "Note: music/video is playing -> media-watch.service holds an idle inhibitor,"
 	echo "so the chain deliberately does nothing. Please pause and start again (or Ctrl+C)."
 	exit 1
