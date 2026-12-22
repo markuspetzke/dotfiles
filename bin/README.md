@@ -18,7 +18,7 @@ for f in ~/.config/bin/*; do [ "${f##*.}" = md ] || ln -sf "$f" ~/.local/bin/; d
 | `theme-browser` | build the browser theme (Helium) from `themes/<name>/browser.json` |
 | `theme-fastfetch-logo` | build the fastfetch logo of the active theme: `private/logo.png` as pixel art, `fastfetch-logo.txt` otherwise (called by `theme`) |
 | `video-tags` | mark windows with playing video so they are not dimmed (only for themes with dimming; runs on window and player events, `media-watch.service`) |
-| `theme-wallpaper` | theme wallpaper by time of day (timer every 10 min) |
+| `theme-wallpaper` | theme wallpaper by time of day or in rotation (timer every 10 min); `--next`/`--prev` skip in rotating themes (`Super+Shift+N/M`) |
 | `theme-sound` | play a theme sound (dunst, `theme-lock`) |
 | `theme-lock` | lock with theme sounds (hypridle `lock_cmd`) |
 | `screensaver` | start/stop the theme screensaver (hypridle); pauses once the monitors are off |

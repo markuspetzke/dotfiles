@@ -23,6 +23,7 @@ The other session variables live there as well.
 | Release `Super` | Launcher |
 | `Super+V` | Clipboard history |
 | `Super+Shift+S` | Screenshot of an area to the clipboard |
+| `Super+Shift+N` / `Super+Shift+M` | Next / previous wallpaper (themes with `wallpaper-rotate`) |
 | `Super+X` / `Shift` / `Ctrl` | Desktop: death counter +1 / -1 / 0 (stream) |
 | `Super+C` | Desktop: save the last 60 s from the OBS replay buffer |
 

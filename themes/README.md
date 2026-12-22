@@ -65,7 +65,7 @@ color used is defined in the theme's `waybar-colors.css`.
 | `palette.lua`: `border_gradient`, `border_loop` | gradient border (optionally rotating) | tokyonight, winxp, wired (rotating) |
 | `palette.lua`: `config`, `animations`, `window_rules` | overrides Hyprland settings from `hypr/hyprland.lua` (the theme is loaded last) | tokyonight (rounding, blur, shadows, transparent kitty), office (rounding, shadows) |
 | `nvim.lua`: `background` | light or dark Neovim (default: dark) | (none light at the moment) |
-| `wallpaper-rotate` + `wallpapers/*.png` | cycle through wallpapers (interval in seconds) | tokyonight (hourly) |
+| `wallpaper-rotate` + `wallpapers/*.png` | cycle through wallpapers (interval in seconds); own images in `private/wallpapers/` join the rotation | tokyonight (hourly) |
 | `wallpaper-phases` + `wallpapers/<phase>.png` | wallpaper by time of day (`theme-wallpaper.timer`, every 10 min) | winxp (day/evening/night), office (day/evening/night), retro (moving sun), wired (day/dusk/night) |
 | `sounds/{notify,lock,unlock}.wav` (+ `sounds.py`), optionally `critical`, `startup`, `shutdown` | sounds for notifications (dunst; `critical` for high urgency), lock/unlock (`bin/theme-lock`), session start (`theme --session`) and shutdown in the start menu; your own files in `private/sounds/` take precedence | winxp (ding, chord), office (phone, stamp, typing + ding), retro (relay, tube on/off), wired (modem), win31 (bell, chord) |
 | `cursor/<Name>/` (+ `cursor.py`, writer: `themes/xcursor.py`) | own pointer arrow, everything else inherited from the Wii pointer | winxp (arrow with shadow), office (white arrow), retro (amber arrow), wired (crosshair), win31 (arrow) |
