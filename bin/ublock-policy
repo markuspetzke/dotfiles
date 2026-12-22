@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+# Turns browser/ublock-filters.txt into a Chromium policy for the uBlock Origin built into Helium,
+# so "My filters" cannot be switched off for good: uBlock rewrites the filters, the selected
+# lists (with "user-filters") and the trusted sites at every browser start, the dashboard is
+# locked and the popup hides the power button and the per-site switches.
+# Changes go through the file and sudo.
+#   ublock-policy            print the policy (JSON)
+#   ublock-policy --check    compare it with the installed policy (exit 1 if they differ)
+# Install (then restart Helium completely):
+#   ublock-policy | sudo install -Dm644 /dev/stdin /etc/chromium/policies/managed/ublock.json
+# Settings: https://github.com/gorhill/uBlock/wiki/Deploying-uBlock-Origin:-configuration
+import json
+import os
+import sys
+
+UBO_ID = "blockjmkbacgjkknlgpkjjiijinjdanf"  # uBlock Origin as shipped with Helium
+INSTALLED = "/etc/chromium/policies/managed/ublock.json"
+SOURCE = os.path.expanduser("~/.config/browser/ublock-filters.txt")
+
+# The lists selected in the dashboard on 2026-12-02; "user-filters" is "My filters".
+FILTER_LISTS = [
+    "helium-annoyances", "helium-unbreak",
+    "ublock-filters", "ublock-badware", "ublock-privacy", "ublock-unbreak", "ublock-quick-fixes",
+    "ublock-annoyances", "ublock-cookies-easylist",
+    "adguard-generic", "adguard-spyware-url", "adguard-cookies",
+    "easylist", "easyprivacy", "easylist-newsletters", "easylist-notifications",
+    "fanboy-cookiemonster", "urlhaus-1", "plowe-0",
+    "https://raw.githubusercontent.com/alvi-se/ai-ublock-blacklist/master/list.txt",
+    "user-filters",
+]
+# uBlock's built-in trusted sites; anything added by hand is gone after a restart.
+TRUSTED = [
+    "about-scheme", "chrome-extension-scheme", "chrome-scheme", "edge-scheme",
+    "moz-extension-scheme", "opera-scheme", "vivaldi-scheme", "wyciwyg-scheme",
+]
+
+
+def policy():
+    with open(SOURCE, encoding="utf-8") as f:
+        filters = f.read().rstrip("\n").split("\n")
+    return {
+        "3rdparty": {
+            "extensions": {
+                UBO_ID: {
+                    "toOverwrite": {
+                        "filters": filters,
+                        "filterLists": FILTER_LISTS,
+                        "trustedSiteDirectives": TRUSTED,
+                    },
+                    "disableDashboard": True,
+                    "disabledPopupPanelParts": ["globalSwitch", "extraTools"],
+                }
+            }
+        }
+    }
+
+
+text = json.dumps(policy(), indent=2, ensure_ascii=False) + "\n"
+if sys.argv[1:] == ["--check"]:
+    try:
+        with open(INSTALLED, encoding="utf-8") as f:
+            same = f.read() == text
+    except FileNotFoundError:
+        same = False
+    print("installed policy is up to date" if same else f"{INSTALLED} is missing or differs from {SOURCE}")
+    sys.exit(0 if same else 1)
+if sys.argv[1:]:
+    sys.exit(f"usage: {os.path.basename(sys.argv[0])} [--check]")
+sys.stdout.write(text)
