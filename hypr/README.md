@@ -52,12 +52,12 @@ sudo install -Dm644 ~/.config/hypr/logind/laptop.conf /etc/systemd/logind.conf.d
 
 | State | logind | Hyprland (`monitors.lua`) |
 | --- | --- | --- |
-| Battery | suspend | - |
+| Battery | suspend, hibernate later (`suspend-then-hibernate`) | - |
 | AC power | lock | internal panel off |
 | Docked (external monitor) | nothing | `eDP-1` disabled, everything on the external monitors |
 
-Opening the lid turns `eDP-1` back on. If hibernation is set up, the file can use
-`suspend-then-hibernate` instead of `suspend`.
+Opening the lid turns `eDP-1` back on. `suspend-then-hibernate` needs working
+hibernation; without it, set `HandleLidSwitch=suspend` in the file.
 
 ### Idle
 
@@ -93,8 +93,9 @@ right) automatically. Monitor hotplug switches between them as well; the manual
 `Super+Ctrl+F1/F2/F3` shortcuts remain available. `presentation` is a manual override.
 
 `power-profile.service` runs only in the laptop profile and picks `balanced` on AC
-power and `power-saver` on battery. `scripts/power-source.sh` detects AC or battery
-(including USB-C charging). It needs `power-profiles-daemon`:
+power and `power-saver` on battery. It also switches the internal display to 48 Hz on
+battery and back to 60 Hz on AC (`hypr_set_battery` in `monitors.lua`).
+`scripts/power-source.sh` detects AC or battery (including USB-C charging). It needs `power-profiles-daemon`:
 
 ```sh
 sudo pacman -S power-profiles-daemon
@@ -169,7 +170,7 @@ Helpers in `scripts/`, started by services, key bindings or hypridle:
 | `hypr-profile.sh` | prints the hardware profile (`desktop`/`laptop`): `HYPR_PROFILE`, otherwise a system battery decides |
 | `run-waybar.sh`, `run-hypridle.sh` | Waybar and hypridle with the config of the profile (`waybar.service`, `hypridle.service`) |
 | `run-hyprsunset.sh` | night light (`hyprsunset.service`), see above |
-| `run-power-profile.sh` | laptop only: `power-saver` on battery, `balanced` on AC (`power-profile.service`) |
+| `run-power-profile.sh` | laptop only: `power-saver` and 48 Hz on battery, `balanced` and 60 Hz on AC (`power-profile.service`) |
 | `power-source.sh` | prints `ac` or `battery` (also when charging over USB-C) |
 | `media-watch.sh` | holds an idle inhibitor while media plays and runs `video-tags` (`media-watch.service`) |
 | `sleep-allowed.sh` | hypridle `condition_cmd`: no suspend while a program blocks sleep |

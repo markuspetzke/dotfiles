@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# power-profile.service (laptop only): power-saver on battery, balanced on AC.
+# power-profile.service (laptop only): power-saver and 48 Hz on battery, balanced and 60 Hz on AC.
 set -euo pipefail
 
 if ! command -v powerprofilesctl >/dev/null; then
@@ -14,12 +14,14 @@ power_source="$HOME/.config/hypr/scripts/power-source.sh"
 # a manual choice (Waybar click) is kept instead of being overwritten every 30 s.
 last=""
 while :; do
-  desired=balanced
+  desired=balanced battery=false
   if [[ "$("$power_source")" == battery ]]; then
-    desired=power-saver
+    desired=power-saver battery=true
   fi
   if [[ "$desired" != "$last" ]]; then
     powerprofilesctl set "$desired" || true
+    # Refresh rate of the internal display (hypr/monitors.lua)
+    hyprctl eval "hypr_set_battery($battery)" >/dev/null || true
     last=$desired
   fi
   sleep 30

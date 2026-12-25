@@ -67,6 +67,21 @@ else
 	end
 	_G.hypr_lid_closed = read_lid_closed()
 
+	-- Refresh rate of the internal display: 48 Hz on battery saves power, 60 Hz (preferred) on AC.
+	-- Read at load time; afterwards scripts/run-power-profile.sh reports every change
+	-- through hypr_set_battery (hyprctl eval).
+	local battery_mode = "2256x1504@48"
+	local function read_on_battery()
+		local p = io.popen('"' .. config_root .. '/hypr/scripts/power-source.sh" 2>/dev/null')
+		if not p then
+			return false
+		end
+		local s = p:read("l")
+		p:close()
+		return s == "battery"
+	end
+	local on_battery = read_on_battery()
+
 	function M.apply(profile, quiet)
 		assert(profiles[profile], "Unknown monitor profile: " .. tostring(profile))
 		M.current = profile
@@ -75,7 +90,7 @@ else
 		local internal_off = _G.hypr_lid_closed and profile == "extended" and external_present()
 		hl.monitor({
 			output = "eDP-1",
-			mode = "preferred",
+			mode = on_battery and battery_mode or "preferred",
 			position = "0x0",
 			scale = 1,
 			disabled = internal_off,
@@ -116,6 +131,13 @@ else
 		profile = connected and "extended" or "mobile"
 	end
 	M.apply(profile, true)
+
+	function _G.hypr_set_battery(battery)
+		if battery ~= on_battery then
+			on_battery = battery
+			M.apply(M.current, true)
+		end
+	end
 
 	-- Hotplug: enable/disable external monitors automatically.
 	hl.on("monitor.added", function(monitor)
